@@ -33,11 +33,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        graph.visible.value = true
         list.onForeground()
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) list.onBackground()
+        if (isChangingConfigurations) return
+        graph.visible.value = false
+        list.onBackground()
     }
 }

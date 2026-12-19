@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -24,12 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -87,19 +91,32 @@ fun BlockView(block: Block, open: (String) -> Unit) {
     }
 }
 
-/** Takes no room until there is a picture, and none at all if there never is one. */
+/**
+ * Takes no room until there is a picture, and none at all if there never is one.
+ * Once its size is known, the room stays reserved, so that the text does not jump when the picture comes back.
+ */
 @Composable
 private fun Picture(image: Block.Image) {
-    var width by remember(image.url) { mutableStateOf<Float?>(null) }
+    var width by rememberSaveable(image.url) { mutableStateOf<Float?>(null) }
+    var height by rememberSaveable(image.url) { mutableStateOf<Float?>(null) }
     var failed by remember(image.url) { mutableStateOf(false) }
     if (failed) return
     val loaded = width
+    val tall = height
     Column(if (loaded == null) Modifier else Modifier.padding(start = ArticleEdge, end = ArticleEdge, top = 20.dp, bottom = 4.dp)) {
         val wide = loaded == null || loaded >= ICON_PX
+        val room = when {
+            loaded == null || tall == null -> Modifier.fillMaxWidth()
+            wide -> Modifier.fillMaxWidth().aspectRatio(loaded / tall)
+            else -> with(LocalDensity.current) { Modifier.size(loaded.toDp(), tall.toDp()) }
+        }
         AsyncImage(
-            image.url, contentDescription = image.alt.ifEmpty { null },
-            modifier = (if (wide) Modifier.fillMaxWidth() else Modifier).clip(RoundedCornerShape(12.dp)),
-            onSuccess = { width = it.painter.intrinsicSize.width }, onError = { failed = true },
+            image.url, contentDescription = image.alt.ifEmpty { null }, modifier = room.clip(RoundedCornerShape(12.dp)),
+            onSuccess = {
+                val size = it.result.image
+                if (width == null && size.width > 0 && size.height > 0) { width = size.width.toFloat(); height = size.height.toFloat() }
+            },
+            onError = { failed = true },
             contentScale = if (wide) ContentScale.FillWidth else ContentScale.Fit,
         )
         if (loaded != null && image.caption != null) {

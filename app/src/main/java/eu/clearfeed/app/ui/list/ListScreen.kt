@@ -42,12 +42,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -187,9 +189,10 @@ private fun Header(ui: ListUi, refresh: () -> Unit, openSources: () -> Unit) {
         if (ui.offline && !ui.loading) {
             Text(stringResource(R.string.nothing_loaded), Modifier.padding(top = 8.dp, end = Edge), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
-        if (ui.count == 0) {
+        // Before the first load there was nothing to read.
+        if (ui.count == 0 && ui.lastLoadedAt != null) {
             Text(stringResource(R.string.all_read), Modifier.padding(top = 72.dp), style = SectionTitle)
-            ui.lastLoadedAt?.let { Text(stringResource(R.string.last_loaded, context.moment(it)), Modifier.padding(top = 6.dp), color = quiet, fontSize = 13.sp) }
+            Text(stringResource(R.string.last_loaded, context.moment(ui.lastLoadedAt)), Modifier.padding(top = 6.dp), color = quiet, fontSize = 13.sp)
         }
     }
 }
@@ -238,12 +241,16 @@ private fun ArticleRow(item: ListItem, modifier: Modifier, open: () -> Unit, mar
     }
 }
 
-/** Follows the finger to either side and reports [swiped] once the content has left. */
+/** Follows the finger to either side and reports [swiped] once the content has left, or once the row itself is gone. */
 @Composable
 private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(0) }
+    val report by rememberUpdatedState(swiped)
+    var leaving by remember { mutableStateOf(false) }
+    fun left() { if (leaving) { leaving = false; report() } }
+    DisposableEffect(Unit) { onDispose(::left) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
     Box(
         modifier.fillMaxWidth().onSizeChanged { width = it.width }.draggable(
@@ -253,9 +260,10 @@ private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composab
                 val direction = sign(offset.value)
                 val away = abs(offset.value) > width * 0.35f && velocity * direction > -fling || velocity * direction > fling
                 // Not tied to the gesture, which ends when another finger comes down.
+                leaving = away
                 scope.launch {
                     offset.animateTo(if (away) direction * width else 0f, initialVelocity = velocity)
-                    if (away) swiped()
+                    left()
                 }
             },
         ),

@@ -1,6 +1,9 @@
 package eu.clearfeed.app.net
 
 import eu.clearfeed.app.data.LoadError
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import okio.Buffer
@@ -50,6 +53,17 @@ class HttpTest {
         web.answer = { response(302, "", "Location" to web.url("a", "/neu").replace("https", "http")) }
         assertTrue(get() is Fetched.Failed)
         assertEquals(1, web.requests.size)
+    }
+
+    @Test fun waitsWhileTheAppIsClosed() = runBlocking {
+        web.answer = { response() }
+        val visible = MutableStateFlow(false)
+        val http = Http(web.client, "test", visible = visible)
+        val answer = async { http.get(web.url("a")) }
+        delay(200)
+        assertEquals(0, web.requests.size)
+        visible.value = true
+        assertTrue(answer.await() is Fetched.Body)
     }
 
     @Test fun rejectsHttp() = runBlocking {

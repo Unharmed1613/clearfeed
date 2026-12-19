@@ -1,6 +1,9 @@
 package eu.clearfeed.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import eu.clearfeed.app.R
+import eu.clearfeed.app.data.LoadError
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.RefreshResult
 import eu.clearfeed.app.ui.list.ListRoute
@@ -144,19 +148,49 @@ class ListScreenTest {
         rule.onNode(hasText(text(R.string.last_loaded, "").trim(), substring = true)).assertIsDisplayed()
     }
 
-    private fun offlineHintAfter(result: RefreshResult): Boolean {
-        refresher.result = result
-        rule.runOnUiThread { model.onPull() }
-        rule.waitForIdle()
-        return rule.onAllNodes(hasText(text(R.string.nothing_loaded))).fetchSemanticsNodes().isNotEmpty()
-    }
+    private fun shown(id: Int) = rule.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isNotEmpty()
+    private fun fail(source: Long) = runBlocking { data.store.applyError(source, LoadError.OFFLINE, null) }
+
     @Test fun offlineHintOnlyWhenNothingLoaded() {
-        data.source("A", data.item("Eins", 1))
+        val a = data.source("A", data.item("Eins", 1))
+        val b = data.source("B", data.item("Zwei", 2))
         show()
         waitFor("Eins")
-        assertEquals(false, offlineHintAfter(RefreshResult(loaded = 3, failed = 1)))
-        assertEquals(true, offlineHintAfter(RefreshResult(loaded = 0, failed = 4)))
-        assertEquals(false, offlineHintAfter(RefreshResult(loaded = 4, failed = 0)))
+        fail(a)
+        rule.waitForIdle()
+        assertEquals(false, shown(R.string.nothing_loaded))
+        fail(b)
+        waitFor(text(R.string.nothing_loaded))
+        data.arrive(b, data.item("Zwei", 2))
+        waitGone(text(R.string.nothing_loaded))
+    }
+
+    @Test fun firstLoadWithoutNetworkDoesNotSayAllRead() {
+        val id = runBlocking { data.store.addSource("https://a.example/feed", null, "A", null) }
+        refresher.running.value = true
+        show()
+        waitFor(text(R.string.loading))
+        assertEquals("while loading", false, shown(R.string.all_read))
+        fail(id)
+        refresher.running.value = false
+        waitFor(text(R.string.nothing_loaded))
+        assertEquals(false, shown(R.string.all_read))
+    }
+
+    @Test fun swipeCountsEvenIfTheRowLeavesTheScreen() {
+        var visible by mutableStateOf(true)
+        data.source("A", data.item("Eins", 1), data.item("Zwei", 2))
+        rule.setContent { if (visible) Content() }
+        waitFor("Eins")
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("still sliding", listOf("Eins", "Zwei"), unread())
+        visible = false
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.autoAdvance = true
+        rule.waitUntil(5_000) { unread() == listOf("Zwei") }
+        rule.waitUntil(5_000) { model.ui.value?.undo?.count == 1 }
     }
 
     @Test fun rotationKeepsPositionAndDoesNotReload() {

@@ -39,7 +39,9 @@ private val removed = setOf("script", "style", "form", "button", "input", "selec
 private val embeds = setOf("iframe", "video", "audio", "embed", "object")
 private val hiddenStyle = Regex("""display\s*:\s*none""", RegexOption.IGNORE_CASE)
 private val tinyStyle = Regex("""(?:^|[;\s])(?:width|height)\s*:\s*[0-2](?:px)?\s*(?:;|$)""", RegexOption.IGNORE_CASE)
-private val srcsetEntry = Regex("""(\S+)\s+(\d+(?:\.\d+)?)([wx])\s*(?:,|$)""")
+
+/** The size behind an address, and what follows if there is no space after the comma. */
+private val srcsetSize = Regex("""(\d{1,9}(?:\.\d+)?)([wx])(?:,(.*))?""")
 private const val MAX_IMAGE_WIDTH = 1600
 private const val MAX_DEPTH = 150
 
@@ -194,10 +196,15 @@ private class BlockBuilder(private val baseUrl: String?) {
     }
 
     private fun largest(srcset: String): String? {
-        val entries = srcsetEntry.findAll(srcset).map { match ->
-            val (url, size, unit) = match.destructured
-            url.trimStart(',') to if (unit == "x") size.toDouble() * MAX_IMAGE_WIDTH / 2 else size.toDouble()
-        }.toList()
+        val entries = mutableListOf<Pair<String, Double>>()
+        var url = ""
+        for (part in srcset.split(whitespace)) {
+            val match = srcsetSize.matchEntire(part).takeIf { url.isNotEmpty() }
+            if (match == null) { url = part.trimStart(','); continue }
+            val (size, unit, next) = match.destructured
+            entries += url to if (unit == "x") size.toDouble() * MAX_IMAGE_WIDTH / 2 else size.toDouble()
+            url = next
+        }
         return (entries.filter { it.second <= MAX_IMAGE_WIDTH }.maxByOrNull { it.second } ?: entries.minByOrNull { it.second })?.first
     }
 

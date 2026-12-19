@@ -5,7 +5,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** [count] is what the list shows, [waiting] what arrived since while the user was further down. */
+/**
+ * [count] is what the list shows, [waiting] what arrived since while the user was further down.
+ * [offline] means that the last try failed for every source, [lastLoadedAt] is null if nothing was ever loaded.
+ */
 data class ListUi(
     val rows: List<Row>, val count: Int, val waiting: Int, val horizonId: Long,
     val loading: Boolean, val offline: Boolean, val lastLoadedAt: Long?, val undo: Undo?,

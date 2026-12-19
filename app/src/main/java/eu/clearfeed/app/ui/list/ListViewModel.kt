@@ -23,7 +23,6 @@ class ListViewModel(private val store: FeedStore, private val loader: Refresher,
     private class Shown(val rows: List<Row>, val count: Int, val waiting: Int, val horizonId: Long)
 
     private val view = MutableStateFlow(View())
-    private val offline = MutableStateFlow(false)
     private val undo = MutableStateFlow<Undo?>(null)
 
     /** The highest article id the list may show. Follows the database at the top and stands still further down. */
@@ -35,11 +34,14 @@ class ListViewModel(private val store: FeedStore, private val loader: Refresher,
         Shown(rows, unread.size - waiting, waiting, horizonId)
     }.flowOn(Dispatchers.Default)
 
-    private val lastLoadedAt = store.sources.map { sources -> sources.mapNotNull { it.lastSuccessAt }.maxOrNull() }
+    private class Loaded(val nothing: Boolean, val lastAt: Long?)
+    private val loaded = store.sources.map { sources ->
+        Loaded(nothing = sources.isNotEmpty() && sources.all { it.lastError != null }, lastAt = sources.mapNotNull { it.lastSuccessAt }.maxOrNull())
+    }
 
     /** Null until the stored list has been read. */
-    val ui: StateFlow<ListUi?> = combine(shown, loader.running, offline, lastLoadedAt, undo) { shown, loading, offline, lastLoadedAt, undo ->
-        ListUi(shown.rows, shown.count, shown.waiting, shown.horizonId, loading, offline, lastLoadedAt, undo)
+    val ui: StateFlow<ListUi?> = combine(shown, loader.running, loaded, undo) { shown, loading, loaded, undo ->
+        ListUi(shown.rows, shown.count, shown.waiting, shown.horizonId, loading, loaded.nothing, loaded.lastAt, undo)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var inForeground = false
@@ -57,9 +59,7 @@ class ListViewModel(private val store: FeedStore, private val loader: Refresher,
 
     private fun load() {
         viewModelScope.launch {
-            val result = loader.refreshAll()
-            if (result.loaded > 0) policy.onRefreshed()
-            offline.value = result.loaded == 0 && result.failed > 0
+            if (loader.refreshAll().loaded > 0) policy.onRefreshed()
         }
     }
 

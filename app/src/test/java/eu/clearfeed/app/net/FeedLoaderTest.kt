@@ -5,6 +5,7 @@ import eu.clearfeed.app.data.LoadError
 import eu.clearfeed.app.data.Source
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
@@ -35,7 +36,8 @@ class FeedLoaderTest {
         }
         override suspend fun cleanUp() { applied += "cleanUp" }
     }
-    private fun loader(target: LoadTarget) = FeedLoader(web.http, target) { now }
+    private val visible = MutableStateFlow(true)
+    private fun loader(target: LoadTarget) = FeedLoader(web.http, target, visible) { now }
     private suspend fun until(condition: () -> Boolean) = withTimeout(10_000) { while (!condition()) delay(5) }
 
     @After fun close() = web.close()
@@ -129,6 +131,36 @@ class FeedLoaderTest {
         assertEquals(2, web.requests.size)
         assertEquals(1, target.applied.count { it == "cleanUp" })
         until { !loader.running.value }
+    }
+
+    @Test fun noNewRequestWhileTheAppIsClosed() = runBlocking {
+        val release = CountDownLatch(1)
+        web.answer = { release.await(10, TimeUnit.SECONDS); MockResponse(body = rss("x")) }
+        val target = Target(*Array(4) { web.url("a", "/$it") })
+        val loader = loader(target)
+        val refresh = async { loader.refreshAll() }
+        until { web.requests.size == 1 }
+        visible.value = false
+        release.countDown()
+        until { !loader.running.value }
+        delay(100)
+        assertEquals("only the one already on its way", 1, web.requests.size)
+        assertFalse(refresh.isCompleted)
+        visible.value = true
+        assertEquals(RefreshResult(loaded = 4, failed = 0), refresh.await())
+        assertTrue(target.applied.containsAll(List(4) { "${it + 1} feed 1" }))
+    }
+
+    @Test fun singleLoadWaitsForTheApp() = runBlocking {
+        visible.value = false
+        val target = Target(web.url("a"))
+        val loader = loader(target)
+        val single = async { loader.refresh(1) }
+        delay(200)
+        assertEquals(0, web.requests.size)
+        visible.value = true
+        single.await()
+        assertEquals(listOf("1 feed 1"), target.applied)
     }
 
     @Test fun refreshLoadsOneSource() = runBlocking {

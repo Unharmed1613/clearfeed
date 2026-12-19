@@ -28,10 +28,8 @@ class TestWeb(@Volatile var answer: (RecordedRequest) -> MockResponse = { MockRe
         override fun lookup(hostname: String) =
             if (hostname.endsWith(".test")) listOf(InetAddress.getLoopbackAddress()) else throw UnknownHostException(hostname)
     }
-    val http = Http(
-        httpClient().newBuilder().sslSocketFactory(certificates.sslSocketFactory(), certificates.trustManager).dns(dns).build(),
-        "clearfeed/test",
-    )
+    val client = httpClient().newBuilder().sslSocketFactory(certificates.sslSocketFactory(), certificates.trustManager).dns(dns).build()
+    val http = Http(client, "clearfeed/test")
 
     fun url(host: String, path: String = "/") = "https://$host.test:${server.port}$path"
     override fun close() = server.close()

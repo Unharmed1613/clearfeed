@@ -73,6 +73,14 @@ class ArticleBlocksTest {
         assertEquals(listOf("https://a.example/l.jpg"), images("<img data-src='/l.jpg'><noscript><img src='/l-full.jpg'></noscript>"))
         assertEquals(listOf("https://a.example/p.webp"), images("<picture><source srcset='/p.webp 800w'><img alt=''></picture>"))
     }
+    @Test fun srcsetWithoutSpacesAfterCommas() = assertEquals(
+        listOf("https://a.example/m,1.jpg"),
+        images("<img srcset='/s.jpg 300w,/m,1.jpg 1200w , /l.jpg 2400w' src='/x.jpg'>"),
+    )
+
+    @Test(timeout = 2_000) fun embeddedPictureInSrcsetIsQuick() =
+        assertEquals(listOf("https://a.example/b.jpg"), images("<img srcset='data:image/png;base64,${"QUJD".repeat(50_000)}' src='/b.jpg'>"))
+
     private fun images(html: String) = blocks(html).map { (it as Block.Image).url }
 
     @Test fun figureCaption() {

@@ -2,6 +2,9 @@ package eu.clearfeed.app.net
 
 import eu.clearfeed.app.core.feed.FeedDates
 import eu.clearfeed.app.data.LoadError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -30,15 +33,16 @@ fun httpClient(): OkHttpClient = OkHttpClient.Builder()
     .cookieJar(CookieJar.NO_COOKIES)
     .build()
 
-class Http(private val client: OkHttpClient, private val userAgent: String, private val now: () -> Long = System::currentTimeMillis) {
+class Http(private val client: OkHttpClient, private val userAgent: String, private val now: () -> Long = System::currentTimeMillis, private val visible: StateFlow<Boolean> = MutableStateFlow(true)) {
 
-    /** Never throws for network problems; they come back as [Fetched.Failed]. */
+    /** Waits until the app is on screen. Never throws for network problems; they come back as [Fetched.Failed]. */
     suspend fun get(url: String, etag: String? = null, lastModified: String? = null): Fetched {
         val address = url.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return Fetched.Failed(LoadError.REFUSED, null)
         val request = Request.Builder().url(address).header("User-Agent", userAgent).apply {
             etag?.let { header("If-None-Match", it) }
             lastModified?.let { header("If-Modified-Since", it) }
         }.build()
+        visible.first { it }
         return suspendCancellableCoroutine { continuation ->
             val call = client.newCall(request)
             continuation.invokeOnCancellation { call.cancel() }

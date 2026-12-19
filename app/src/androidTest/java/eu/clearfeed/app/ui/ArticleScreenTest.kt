@@ -3,6 +3,7 @@ package eu.clearfeed.app.ui
 import android.content.ActivityNotFoundException
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
@@ -19,6 +20,13 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.intercept.Interceptor
+import coil3.request.SuccessResult
 import eu.clearfeed.app.R
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.sources.FeedFinder
@@ -26,6 +34,7 @@ import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -34,6 +43,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(DelicateCoilApi::class)
 class ArticleScreenTest {
     @get:Rule val rule = createComposeRule()
     private val data = TestStore()
@@ -45,7 +55,10 @@ class ArticleScreenTest {
     private val started = mutableListOf<Intent>()
     private var browser = true
 
-    @After fun close() = data.close()
+    @After fun close() {
+        data.close()
+        SingletonImageLoader.reset()
+    }
 
     private lateinit var dispatcher: OnBackPressedDispatcher
 
@@ -159,6 +172,54 @@ class ArticleScreenTest {
         rule.onNodeWithText("Mit").performClick()
         waitFor("Danach")
         rule.waitUntil(10_000) { gap() == expected }
+    }
+
+    /** Every picture is 800 x 600, but only as long as [pictures] is open. */
+    private val pictures = MutableStateFlow(true)
+    private fun servePictures() = SingletonImageLoader.setUnsafe(
+        ImageLoader.Builder(context).components {
+            add(Interceptor { chain ->
+                pictures.first { it }
+                SuccessResult(Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).asImage(), chain.request, DataSource.NETWORK)
+            })
+        }.build(),
+    )
+    private fun top(text: String) = rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+    private fun withPicture() {
+        servePictures()
+        data.source("A", data.item("Eins", html = "<p>Davor</p><img src='https://a.example/b.jpg'><p>Danach</p>" + "<p>${"Text ".repeat(60)}</p>".repeat(20)))
+    }
+    private fun openWithPicture(): Float {
+        waitFor("Eins")
+        rule.onNodeWithText("Eins").performClick()
+        waitFor("Danach")
+        rule.waitUntil(5_000) { top("Danach") - top("Davor") > 400 }
+        rule.waitForIdle()
+        return top("Danach") - top("Davor")
+    }
+
+    @Test fun pictureKeepsItsRoomWhenScrolledAway() {
+        withPicture()
+        rule.setContent { Content() }
+        val distance = openWithPicture()
+        val article = rule.onNode(hasScrollToIndexAction())
+        article.performScrollToIndex(18)
+        rule.waitUntil(5_000) { nodes("Davor").isEmpty() }
+        pictures.value = false
+        article.performScrollToIndex(0)
+        waitFor("Davor")
+        assertEquals(distance, top("Danach") - top("Davor"), 1f)
+    }
+
+    @Test fun pictureKeepsItsRoomAfterRotation() {
+        withPicture()
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent { Content() }
+        val distance = openWithPicture()
+        pictures.value = false
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor("Davor")
+        assertEquals(distance, top("Danach") - top("Davor"), 1f)
     }
 
     @Test fun backReturnsToSamePlaceInList() {

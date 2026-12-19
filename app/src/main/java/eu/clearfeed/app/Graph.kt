@@ -9,6 +9,7 @@ import eu.clearfeed.app.net.Http
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.httpClient
 import eu.clearfeed.app.sources.FeedFinder
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The app's objects, wired by hand. */
 class Graph(context: Context) {
@@ -16,10 +17,12 @@ class Graph(context: Context) {
     private val db = Room.databaseBuilder(context, FeedDb::class.java, "feeds.db").build()
     val userAgent = "clearfeed/${BuildConfig.VERSION_NAME}"
     val client = httpClient()
-    private val http = Http(client, userAgent)
+
+    /** Whether the app is on screen. Without it no request begins. */
+    val visible = MutableStateFlow(false)
 
     val store = FeedStore(db, now)
-    val loader = FeedLoader(http, store, now)
+    val loader = FeedLoader(Http(client, userAgent), store, visible, now)
     val policy = RefreshPolicy(now)
-    val finder = FeedFinder(http, now = now)
+    val finder = FeedFinder(Http(client, userAgent, visible = visible), now = now)
 }

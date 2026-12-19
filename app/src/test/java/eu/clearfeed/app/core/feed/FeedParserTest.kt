@@ -87,6 +87,25 @@ class FeedParserTest {
         assertNull(item("<title>T</title><link>javascript:alert(1)</link>").url)
     }
 
+    @Test fun hugeValuesAreCut() {
+        val long = item("<title>${"T".repeat(3_000_000)}</title><guid>1</guid><description>${"x ".repeat(1_500_000)}</description>")
+        assertEquals(500, long.title.length)
+        assertTrue("${long.html.length}", long.html.length in 100_000..500_000)
+        val far = item("<title>T</title><link>https://a.example/${"a".repeat(3_000_000)}</link><guid>${"g".repeat(3_000_000)}</guid>")
+        assertNull(far.url)
+        assertTrue(far.key.length < 1_000)
+        val other = item("<title>T</title><guid>${"g".repeat(3_000_000)}h</guid>")
+        assertFalse(far.key == other.key)
+        assertEquals(500, parse("<rss><channel><title>${"A".repeat(3_000_000)}</title></channel></rss>")!!.title.length)
+    }
+
+    @Test fun embeddedPicturesDoNotCostTheText() {
+        val picture = "&lt;img src=&quot;data:image/png;base64,${"QUJD".repeat(700_000)}&quot;&gt;"
+        val html = item("<title>T</title><description>&lt;p&gt;Davor&lt;/p&gt;$picture&lt;p&gt;Danach&lt;/p&gt;</description>").html
+        assertTrue(html.length < 1_000)
+        assertTrue("<p>Davor</p>" in html && "<p>Danach</p>" in html)
+    }
+
     @Test fun externalEntityNotResolved() {
         val secret = java.io.File.createTempFile("secret", ".txt").apply { writeText("GEHEIM"); deleteOnExit() }
         val xml = """<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY x SYSTEM "${secret.toURI()}">]><rss><channel><title>A</title><item><title>T &x;</title><guid>1</guid></item></channel></rss>"""

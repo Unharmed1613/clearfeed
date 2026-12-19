@@ -17,6 +17,13 @@ data class ParsedItem(val key: String, val url: String?, val title: String, val 
 /** Reads RSS and Atom with jsoup's XML parser, which forgives broken XML and never resolves external entities. */
 object FeedParser {
     private const val TITLE_FROM_TEASER = 80
+
+    // One row of the database must stay below 2 MB, or it can never be read again.
+    private const val MAX_TITLE = 500
+    private const val MAX_ADDRESS = 4_000
+    private const val MAX_KEY = 800
+    private const val MAX_HTML = 500_000
+    private val embeddedData = Regex("""data:[^"'\s<>)]+""")
     private val tag = Regex("""</?([A-Za-z][A-Za-z0-9]*)(\s[^<>]*)?/?>""")
     private val declaredCharset = Regex("""^\s*<\?xml[^>]*encoding\s*=\s*["']([^"']+)["']""")
 
@@ -51,15 +58,15 @@ object FeedParser {
 
     private fun item(item: Element, feedUrl: String): ParsedItem? {
         val guid = (item.child("guid") ?: item.child("id"))?.wholeText()?.trim().orEmpty()
-        val url = link(item, feedUrl) ?: guid.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { Urls.resolve(null, it)?.toString() }
-        val html = listOf("content:encoded", "content", "description", "summary").mapNotNull { item.child(it) }.map { content(it) }.maxByOrNull { it.length }.orEmpty()
+        val url = link(item, feedUrl) ?: guid.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { Urls.resolve(null, it)?.toString() }?.takeIf { it.length <= MAX_ADDRESS }
+        val html = listOf("content:encoded", "content", "description", "summary").mapNotNull { item.child(it) }.map { content(it) }.maxByOrNull { it.length }.orEmpty().let(::shortened)
         val title = cleanTitle(item.child("title")).ifEmpty { teaser(html) }.ifEmpty { url.orEmpty() }
         if (title.isEmpty()) return null
         val key = when {
             guid.isNotEmpty() -> Urls.stripTracking(guid)
             url != null -> Urls.stripTracking(url)
             else -> hash(title)
-        }
+        }.let { if (it.length > MAX_KEY) hash(it) else it }
         val date = listOf("pubdate", "published", "dc:date", "updated").firstNotNullOfOrNull { name -> item.child(name)?.let { FeedDates.parse(it.wholeText()) } }
         return ParsedItem(key, url, title, date, html)
     }
@@ -70,7 +77,7 @@ object FeedParser {
         val address = links.firstOrNull { it.hasAttr("href") && it.attr("rel").lowercase() in setOf("", "alternate") }?.attr("href")
             ?: links.firstNotNullOfOrNull { link -> link.wholeText().trim().ifEmpty { null } }
             ?: return null
-        return Urls.resolve(feedUrl, address)?.toString()
+        return Urls.resolve(feedUrl, address)?.toString()?.takeIf { it.length <= MAX_ADDRESS }
     }
 
     private fun content(element: Element): String =
@@ -79,8 +86,11 @@ object FeedParser {
     /** Titles are plain text, but many feeds put HTML into them, sometimes escaped twice. */
     private fun cleanTitle(title: Element?): String {
         val withoutTags = title?.wholeText().orEmpty().replace(tag) { if (Tag.isKnownTag(it.groupValues[1].lowercase())) "" else it.value }
-        return Parser.unescapeEntities(withoutTags, false).replace(Regex("""[\s\u00A0]+"""), " ").trim()
+        return Parser.unescapeEntities(withoutTags, false).replace(Regex("""[\s\u00A0]+"""), " ").trim().take(MAX_TITLE)
     }
+
+    /** Pictures written into the text are never shown, so they go first. */
+    private fun shortened(html: String) = if (html.length <= MAX_HTML) html else html.replace(embeddedData, "").take(MAX_HTML)
 
     private fun teaser(html: String): String {
         val text = Jsoup.parse(html).text().trim()
