@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -23,8 +24,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,7 +70,8 @@ private fun SourceRow(source: Source, modifier: Modifier, rename: () -> Unit, re
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.more_options)) { menu = true }.heightIn(min = 56.dp).padding(horizontal = 22.dp, vertical = 10.dp),
         ) {
-            SourceSquare(source.colorIndex, Modifier.padding(top = 6.dp))
+            // As high as the first line of the name, whatever the font size.
+            Box(Modifier.height(with(LocalDensity.current) { 21.sp.toDp() }), Alignment.Center) { SourceSquare(source.colorIndex) }
             Column(Modifier.padding(start = 14.dp)) {
                 Text(source.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
                 source.lastError?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, lineHeight = 18.sp) }

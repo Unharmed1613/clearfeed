@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
@@ -191,6 +193,22 @@ class ListScreenTest {
         rule.mainClock.autoAdvance = true
         rule.waitUntil(5_000) { unread() == listOf("Zwei") }
         rule.waitUntil(5_000) { model.ui.value?.undo?.count == 1 }
+    }
+
+    /** Whoever swipes quickly comes down again on the row that is still leaving. */
+    @Test fun aLeavingRowCannotBeCaught() {
+        data.source("A", data.item("Eins", 1), data.item("Zwei", 2))
+        show()
+        waitFor("Eins")
+        val y = rule.onNodeWithText("Eins").fetchSemanticsNode().boundsInRoot.center.y
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("still sliding", listOf("Eins", "Zwei"), unread())
+        rule.onRoot().performTouchInput { down(Offset(centerX, y)); moveBy(Offset(-200f, 0f)); moveBy(Offset(-200f, 0f)) }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitUntil(5_000) { unread() == listOf("Zwei") }
+        rule.onRoot().performTouchInput { up() }
     }
 
     @Test fun rotationKeepsPositionAndDoesNotReload() {

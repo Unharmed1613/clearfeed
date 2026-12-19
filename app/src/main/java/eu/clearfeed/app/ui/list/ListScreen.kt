@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -187,7 +187,7 @@ private fun Header(ui: ListUi, refresh: () -> Unit, openSources: () -> Unit) {
             if (ui.loading) Text(stringResource(R.string.loading), color = quiet, fontSize = 13.sp)
         }
         if (ui.offline && !ui.loading) {
-            Text(stringResource(R.string.nothing_loaded), Modifier.padding(top = 8.dp, end = Edge), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            Text(stringResource(R.string.nothing_loaded), Modifier.padding(top = 8.dp, end = Edge), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, lineHeight = 18.sp)
         }
         // Before the first load there was nothing to read.
         if (ui.count == 0 && ui.lastLoadedAt != null) {
@@ -241,21 +241,25 @@ private fun ArticleRow(item: ListItem, modifier: Modifier, open: () -> Unit, mar
     }
 }
 
-/** Follows the finger to either side and reports [swiped] once the content has left, or once the row itself is gone. */
+/**
+ * Follows the finger to either side and reports [swiped] once the content has left, or once the row itself is gone.
+ * On its way out it cannot be caught again, or quick swipes in a row would hold each other up.
+ */
 @Composable
 private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
+    val offset = remember { Animatable(0f, visibilityThreshold = 1f) }
     var width by remember { mutableIntStateOf(0) }
     val report by rememberUpdatedState(swiped)
     var leaving by remember { mutableStateOf(false) }
-    fun left() { if (leaving) { leaving = false; report() } }
+    var reported by remember { mutableStateOf(false) }
+    fun left() { if (leaving && !reported) { reported = true; report() } }
     DisposableEffect(Unit) { onDispose(::left) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
     Box(
-        modifier.fillMaxWidth().onSizeChanged { width = it.width }.draggable(
+        modifier.fillMaxWidth().onSizeChanged { width = it.width; offset.updateBounds(-width.toFloat(), width.toFloat()) }.draggable(
             rememberDraggableState { delta -> scope.launch { offset.snapTo(offset.value + delta) } },
-            Orientation.Horizontal,
+            Orientation.Horizontal, enabled = !leaving,
             onDragStopped = { velocity ->
                 val direction = sign(offset.value)
                 val away = abs(offset.value) > width * 0.35f && velocity * direction > -fling || velocity * direction > fling
@@ -288,9 +292,9 @@ private fun UndoBar(undo: Undo, onUndo: () -> Unit, expired: () -> Unit) {
         delay(accessibility?.calculateRecommendedTimeoutMillis(UNDO_MS, containsIcons = false, containsText = true, containsControls = true) ?: UNDO_MS)
         expired()
     }
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Row(Modifier.heightIn(min = 48.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(pluralStringResource(R.plurals.marked_read, undo.count, undo.count), Modifier.weight(1f, fill = false), fontSize = 14.sp)
+            Text(pluralStringResource(R.plurals.marked_read, undo.count, undo.count), Modifier.weight(1f, fill = false).padding(vertical = 8.dp), fontSize = 14.sp, lineHeight = 20.sp)
             Spacer(Modifier.width(8.dp))
             TextButton(onUndo, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary)) {
                 Text(stringResource(R.string.undo))
