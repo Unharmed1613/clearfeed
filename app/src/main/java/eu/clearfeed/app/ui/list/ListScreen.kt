@@ -52,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -78,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.clearfeed.app.R
 import eu.clearfeed.app.data.ListItem
+import eu.clearfeed.app.ui.BottomArea
 import eu.clearfeed.app.ui.ContentWidth
 import eu.clearfeed.app.ui.IconAction
 import eu.clearfeed.app.ui.ScreenTitle
@@ -149,12 +149,7 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
             }
         }
 
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.55f to ground))
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = insets.calculateBottomPadding() + 12.dp),
-            Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
-        ) {
+        BottomArea(Modifier.align(Alignment.BottomCenter)) {
             ui.undo?.let { UndoBar(it, model::onUndo, expired = { model.onUndoExpired(it) }) }
             if (ui.count > 0) {
                 Button({ model.onAllRead(ui.count, ui.horizonId) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mark_all_read)) }
