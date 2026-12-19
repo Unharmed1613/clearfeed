@@ -1,0 +1,38 @@
+package eu.clearfeed.app.ui
+
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import eu.clearfeed.app.core.feed.ParsedFeed
+import eu.clearfeed.app.core.feed.ParsedItem
+import eu.clearfeed.app.data.FeedDb
+import eu.clearfeed.app.data.FeedStore
+import eu.clearfeed.app.net.RefreshResult
+import eu.clearfeed.app.net.Refresher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import java.time.Instant
+
+val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+fun text(id: Int, vararg args: Any) = context.getString(id, *args)
+fun plural(id: Int, count: Int) = context.resources.getQuantityString(id, count, count)
+
+/** A store in memory, with one source to begin with. */
+class TestStore : AutoCloseable {
+    val db = Room.inMemoryDatabaseBuilder(context, FeedDb::class.java).build()
+    val store = FeedStore(db, System::currentTimeMillis)
+
+    fun item(title: String, minutesAgo: Long = 0, html: String = "", url: String? = "https://a.example/$title") =
+        ParsedItem(title, url, title, Instant.now().minusSeconds(minutesAgo * 60), html)
+    fun source(name: String, vararg items: ParsedItem): Long = runBlocking { store.addSource("https://$name.example/feed", null, name, ParsedFeed(name, null, items.toList())) }
+    fun arrive(sourceId: Long, vararg items: ParsedItem) = runBlocking { store.applyFeed(sourceId, ParsedFeed("", null, items.toList()), null, null) }
+    override fun close() = db.close()
+}
+
+/** Does nothing by itself; counts what it is asked for. */
+class FakeRefresher(var result: RefreshResult = RefreshResult(1, 0)) : Refresher {
+    override val running = MutableStateFlow(false)
+    var refreshes = 0
+    val single = mutableListOf<Long>()
+    override suspend fun refreshAll(): RefreshResult { refreshes++; return result }
+    override suspend fun refresh(sourceId: Long) { single += sourceId }
+}

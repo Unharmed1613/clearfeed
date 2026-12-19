@@ -23,8 +23,15 @@ import java.util.concurrent.ConcurrentHashMap
 /** Sources that answered (also with "nothing new") and sources that did not. */
 data class RefreshResult(val loaded: Int, val failed: Int)
 
+interface Refresher {
+    val running: StateFlow<Boolean>
+    /** Joins a refresh that is already running. */
+    suspend fun refreshAll(): RefreshResult
+    suspend fun refresh(sourceId: Long)
+}
+
 /** Loads feeds side by side. A load once begun belongs to the app, not to the screen that asked for it. */
-class FeedLoader(private val http: Http, private val target: LoadTarget, private val now: () -> Long) {
+class FeedLoader(private val http: Http, private val target: LoadTarget, private val now: () -> Long) : Refresher {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val hosts = ConcurrentHashMap<String, Mutex>()
     private val slots = Semaphore(MAX_REQUESTS)
@@ -34,10 +41,9 @@ class FeedLoader(private val http: Http, private val target: LoadTarget, private
     private val loads = mutableMapOf<Long, Deferred<Boolean>>()
 
     private val _running = MutableStateFlow(false)
-    val running: StateFlow<Boolean> = _running.asStateFlow()
+    override val running: StateFlow<Boolean> = _running.asStateFlow()
 
-    /** Joins a refresh that is already running. */
-    suspend fun refreshAll(): RefreshResult = synchronized(lock) {
+    override suspend fun refreshAll(): RefreshResult = synchronized(lock) {
         refresh ?: scope.async {
             try {
                 val results = target.sourcesToLoad().map { load(it) }.awaitAll()
@@ -49,7 +55,7 @@ class FeedLoader(private val http: Http, private val target: LoadTarget, private
         }.also { refresh = it; noteRunning() }
     }.await()
 
-    suspend fun refresh(sourceId: Long) {
+    override suspend fun refresh(sourceId: Long) {
         target.sourcesToLoad().find { it.id == sourceId }?.let { load(it).await() }
     }
 
