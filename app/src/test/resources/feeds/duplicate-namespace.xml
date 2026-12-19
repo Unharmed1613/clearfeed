@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel><title>Lichtblick</title><link>https://lichtblick.example</link>
+    <item><title>Ein Garten für alle</title><link>https://lichtblick.example/garten</link><guid>https://lichtblick.example/?p=7</guid></item>
+  </channel>
+</rss>

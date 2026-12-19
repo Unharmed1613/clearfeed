@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="text">Werkbank</title>
+  <link rel="self" href="https://werkbank.example/atom.xml"/>
+  <link rel="alternate" type="text/html" href="https://werkbank.example/"/>
+  <entry>
+    <id>urn:werkbank:1</id>
+    <title type="html">Hobel schärfen</title>
+    <link rel="self" href="https://werkbank.example/1.atom"/>
+    <link rel="alternate" href="https://werkbank.example/1"/>
+    <updated>2026-12-19T21:29:40+01:00</updated>
+    <summary type="html">&lt;p&gt;Mit Wasserstein.&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <id>urn:werkbank:2</id>
+    <title>Leim im Winter</title>
+    <link href="https://werkbank.example/2"/>
+    <published>2026-12-18T10:00:00Z</published>
+    <updated>2026-12-19T10:00:00Z</updated>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Warm <b>stellen</b>.</p></div></content>
+  </entry>
+</feed>

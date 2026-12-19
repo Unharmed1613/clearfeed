@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <atom:link href="https://beispiel.de/feed.xml" rel="self" type="application/rss+xml"/>
+    <title>Küstenpost</title>
+    <link>https://beispiel.de/</link>
+    <item>
+      <title>Der Leuchtturm bleibt an</title>
+      <link>https://beispiel.de/leuchtturm?wt_mc=rss</link>
+      <guid isPermaLink="false">kp-1</guid>
+      <pubDate>Sat, 19 Dec 2026 11:56:33 +0000</pubDate>
+      <description><![CDATA[<p>Er leuchtet weiter.</p>]]></description>
+    </item>
+    <item>
+      <title>Fähren fahren öfter</title>
+      <link>https://beispiel.de/faehren</link>
+      <guid isPermaLink="false">kp-2</guid>
+      <pubDate>Fri, 18 Dec 2026 08:00:00 GMT</pubDate>
+      <description>Über die Feiertage.</description>
+    </item>
+  </channel>
+</rss>
