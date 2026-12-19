@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today">Heute</string>
+    <string name="yesterday">Gestern</string>
+    <plurals name="new_count">
+        <item quantity="one">%d neu</item>
+        <item quantity="other">%d neu</item>
+    </plurals>
+    <plurals name="waiting">
+        <item quantity="one">%d neuer</item>
+        <item quantity="other">%d neue</item>
+    </plurals>
+    <string name="loading">Wird geladen</string>
+    <string name="refresh">Neue Beiträge laden</string>
+    <string name="mark_all_read">Alle als gelesen</string>
+    <string name="mark_read">Als gelesen markieren</string>
+    <plurals name="marked_read">
+        <item quantity="one">%d als gelesen markiert</item>
+        <item quantity="other">%d als gelesen markiert</item>
+    </plurals>
+    <string name="undo">Rückgängig</string>
+    <string name="all_read">Alles gelesen.</string>
+    <string name="last_loaded">Zuletzt geladen: %s</string>
+    <string name="nothing_loaded">Es konnte nichts geladen werden. Prüfe deine Internetverbindung.</string>
+    <string name="more_options">Weitere Optionen</string>
+    <string name="back">Zurück</string>
+    <string name="cancel">Abbrechen</string>
+
+    <string name="what_to_read">Was möchtest du lesen?</string>
+    <string name="sources">Quellen</string>
+    <string name="no_sources">Noch keine Quellen.</string>
+    <string name="add_source">Quelle hinzufügen</string>
+    <string name="address_label">Adresse einer Website oder eines Feeds</string>
+    <string name="find_feed">Feed suchen</string>
+    <string name="searching">Feed wird gesucht</string>
+    <string name="group_news">Nachrichten</string>
+    <string name="group_tech">Technik</string>
+    <string name="group_good_news">Gute Nachrichten</string>
+    <string name="group_international">International</string>
+    <string name="done">Fertig</string>
+    <string name="add">Hinzufügen</string>
+    <string name="choose_feed">Diese Website hat mehrere Feeds</string>
+    <string name="already_added">Diese Quelle hast du schon.</string>
+    <string name="newest_article">Neuester Beitrag: %s. Der Feed ist offenbar veraltet.</string>
+    <string name="empty_feed">Dieser Feed enthält gerade keine Beiträge.</string>
+    <string name="problem_invalid">Das ist keine Webadresse. Beispiel: beispiel.de</string>
+    <string name="problem_http">Diese Adresse ist nicht verschlüsselt. clearfeed lädt nur Adressen mit https.</string>
+    <string name="problem_no_feed">Unter dieser Adresse wurde kein Feed gefunden.</string>
+    <string name="problem_refused">Die Website lehnt den Abruf ab. Kennst du die Adresse ihres Feeds, gib diese ein.</string>
+    <string name="problem_offline">Keine Verbindung. Prüfe deine Internetverbindung und die Adresse.</string>
+    <string name="problem_other">Die Website antwortet nicht richtig. Versuch es später noch einmal.</string>
+
+    <string name="rename">Umbenennen</string>
+    <string name="name">Name</string>
+    <string name="save">Speichern</string>
+    <string name="remove">Entfernen</string>
+    <string name="remove_question">%s entfernen?</string>
+    <string name="remove_text">Ihre Beiträge verschwinden aus der Liste.</string>
+    <string name="not_loaded_yet">Noch nicht geladen</string>
+    <string name="error_offline">Keine Verbindung</string>
+    <string name="error_timeout">Der Server braucht zu lange</string>
+    <string name="error_refused">Der Server lehnt den Abruf ab</string>
+    <string name="error_not_found">Unter dieser Adresse gibt es den Feed nicht mehr</string>
+    <string name="error_server">Der Server meldet ein Problem</string>
+    <string name="error_not_a_feed">Die Adresse liefert keinen Feed</string>
+    <string name="error_too_large">Der Feed ist zu groß</string>
+
+    <string name="share">Teilen</string>
+    <string name="keep_unread">Ungelesen lassen</string>
+    <string name="open_in_browser">Im Browser öffnen</string>
+    <string name="view_in_browser">Im Browser ansehen: %s</string>
+    <string name="no_text">Der Feed enthält zu diesem Beitrag keinen Text.</string>
+    <string name="no_browser">Keine App gefunden, die diese Adresse öffnen kann.</string>
+    <string name="article_gone">Diesen Beitrag gibt es nicht mehr.</string>
+</resources>

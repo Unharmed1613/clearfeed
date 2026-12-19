@@ -1,0 +1,35 @@
+clearfeed Source-Available License
+
+Copyright (c) 2026 Timo Genzen. All rights reserved.
+
+This is not an open source license. The source code is published so that
+anyone can read and review it.
+
+1. What you may do
+   You may view and read the source code in this repository to inspect and
+   review it, for example for security, privacy or quality.
+
+2. What you may not do without prior written permission
+   Without the prior written permission of Timo Genzen you may not use, run,
+   build, copy, modify or distribute the source code, in whole or in part,
+   or any work based on it. This includes publishing it under another name,
+   selling it and including it in other software.
+
+3. Official app
+   This license does not restrict installing and using the unmodified
+   clearfeed app that Timo Genzen publishes through official channels,
+   such as Google Play or clearapps.eu.
+
+4. Permission
+   Requests can be sent through https://clearapps.eu.
+   Permission is valid only if Timo Genzen gives it in writing.
+
+5. Exceptions
+   Rights that cannot be excluded by law remain unaffected, as do the rights
+   that the GitHub Terms of Service give to GitHub and its users for public
+   repositories. Third-party components remain under their own licenses.
+
+6. No warranty
+   To the extent permitted by law, the source code is provided "as is",
+   without warranty of any kind, and Timo Genzen is not liable for damages
+   arising from it.
