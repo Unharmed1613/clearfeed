@@ -1,9 +1,6 @@
 package eu.clearfeed.app.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -179,20 +176,16 @@ class ListScreenTest {
         assertEquals(false, shown(R.string.all_read))
     }
 
-    @Test fun swipeCountsEvenIfTheRowLeavesTheScreen() {
-        var visible by mutableStateOf(true)
+    /** Not only once the row is out of sight: it may leave the screen earlier, and the next swipe would have to wait. */
+    @Test fun swipeCountsAtOnce() {
         data.source("A", data.item("Eins", 1), data.item("Zwei", 2))
-        rule.setContent { if (visible) Content() }
+        show()
         waitFor("Eins")
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
-        rule.mainClock.advanceTimeByFrame()
-        assertEquals("still sliding", listOf("Eins", "Zwei"), unread())
-        visible = false
-        rule.mainClock.advanceTimeByFrame()
-        rule.mainClock.autoAdvance = true
-        rule.waitUntil(5_000) { unread() == listOf("Zwei") }
-        rule.waitUntil(5_000) { model.ui.value?.undo?.count == 1 }
+        val end = System.currentTimeMillis() + 3_000
+        while (unread().size == 2 && System.currentTimeMillis() < end) Thread.sleep(20)
+        assertEquals(listOf("Zwei"), unread())
     }
 
     /** Whoever swipes quickly comes down again on the row that is still leaving. */
@@ -204,7 +197,6 @@ class ListScreenTest {
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
         rule.mainClock.advanceTimeByFrame()
-        assertEquals("still sliding", listOf("Eins", "Zwei"), unread())
         rule.onRoot().performTouchInput { down(Offset(centerX, y)); moveBy(Offset(-200f, 0f)); moveBy(Offset(-200f, 0f)) }
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitUntil(5_000) { unread() == listOf("Zwei") }

@@ -2,6 +2,8 @@ package eu.clearfeed.app.ui.list
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -42,14 +44,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -98,6 +99,9 @@ private val Edge = 22.dp
 private val Meta = TextStyle(fontFamily = Plain, fontSize = 12.sp, lineHeight = 16.sp)
 private val Title = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
 private const val UNDO_MS = 5_000L
+
+/** Quick, because the next swipe may already be on its way to the row that moves up. */
+private val CloseUp = spring(stiffness = 1_500f, visibilityThreshold = IntOffset.VisibilityThreshold)
 
 @Composable
 fun ListRoute(model: ListViewModel, openArticle: (Long) -> Unit, openSources: () -> Unit) {
@@ -133,8 +137,8 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
                 item("header") { Header(ui, model::onPull, openSources) }
                 items(ui.rows, key = { if (it is Row.Item) it.item.id else (it as Row.Day).label.toString() }, contentType = { it::class }) { row ->
                     when (row) {
-                        is Row.Day -> DayHeading(row.label, Modifier.animateItem())
-                        is Row.Item -> ArticleRow(row.item, Modifier.animateItem(), open = { openArticle(row.item.id) }, markRead = { model.onRead(row.item.id) })
+                        is Row.Day -> DayHeading(row.label, Modifier.animateItem(placementSpec = CloseUp))
+                        is Row.Item -> ArticleRow(row.item, Modifier.animateItem(placementSpec = CloseUp), open = { openArticle(row.item.id) }, markRead = { model.onRead(row.item.id) })
                     }
                 }
             }
@@ -242,19 +246,15 @@ private fun ArticleRow(item: ListItem, modifier: Modifier, open: () -> Unit, mar
 }
 
 /**
- * Follows the finger to either side and reports [swiped] once the content has left, or once the row itself is gone.
- * On its way out it cannot be caught again, or quick swipes in a row would hold each other up.
+ * Follows the finger to either side and reports [swiped] as soon as it is let go far enough.
+ * The row then slides out by itself and cannot be caught again, so that quick swipes in a row all count.
  */
 @Composable
 private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f, visibilityThreshold = 1f) }
     var width by remember { mutableIntStateOf(0) }
-    val report by rememberUpdatedState(swiped)
     var leaving by remember { mutableStateOf(false) }
-    var reported by remember { mutableStateOf(false) }
-    fun left() { if (leaving && !reported) { reported = true; report() } }
-    DisposableEffect(Unit) { onDispose(::left) }
     val fling = with(LocalDensity.current) { 500.dp.toPx() }
     Box(
         modifier.fillMaxWidth().onSizeChanged { width = it.width; offset.updateBounds(-width.toFloat(), width.toFloat()) }.draggable(
@@ -264,11 +264,8 @@ private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composab
                 val direction = sign(offset.value)
                 val away = abs(offset.value) > width * 0.35f && velocity * direction > -fling || velocity * direction > fling
                 // Not tied to the gesture, which ends when another finger comes down.
-                leaving = away
-                scope.launch {
-                    offset.animateTo(if (away) direction * width else 0f, initialVelocity = velocity)
-                    left()
-                }
+                scope.launch { offset.animateTo(if (away) direction * width else 0f, initialVelocity = velocity) }
+                if (away) { leaving = true; swiped() }
             },
         ),
     ) {
