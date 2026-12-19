@@ -23,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -67,9 +66,8 @@ private fun SourceRow(source: Source, modifier: Modifier, rename: () -> Unit, re
     Box(modifier) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.more_options)) { menu = true }.heightIn(min = 56.dp).padding(horizontal = 22.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SourceSquare(source.colorIndex)
+            SourceSquare(source.colorIndex, Modifier.padding(top = 6.dp))
             Column(Modifier.padding(start = 14.dp)) {
                 Text(source.name, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
                 source.lastError?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, lineHeight = 18.sp) }

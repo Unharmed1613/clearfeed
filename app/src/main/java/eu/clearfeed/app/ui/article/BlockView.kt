@@ -52,9 +52,10 @@ import eu.clearfeed.app.core.article.Block
 import eu.clearfeed.app.core.article.RichText
 import eu.clearfeed.app.core.article.Span
 import eu.clearfeed.app.ui.SectionTitle
+import eu.clearfeed.app.ui.theme.Plain
 
 val ArticleEdge = 26.dp
-private val Body = TextStyle(fontSize = 16.sp, lineHeight = 1.65.em)
+private val Body = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 1.65.em)
 
 /** Smaller pictures are icons and keep their size. */
 private const val ICON_PX = 300

@@ -86,14 +86,15 @@ import eu.clearfeed.app.ui.SourceSquare
 import eu.clearfeed.app.ui.date
 import eu.clearfeed.app.ui.moment
 import eu.clearfeed.app.ui.time
+import eu.clearfeed.app.ui.theme.Plain
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
 
 private val Edge = 22.dp
-private val Meta = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
-private val Title = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
+private val Meta = TextStyle(fontFamily = Plain, fontSize = 12.sp, lineHeight = 16.sp)
+private val Title = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
 private const val UNDO_MS = 5_000L
 
 @Composable

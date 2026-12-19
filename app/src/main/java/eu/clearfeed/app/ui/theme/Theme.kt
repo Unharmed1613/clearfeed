@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import eu.clearfeed.app.R
 
 private val Navy = Color(0xFF0F304A)
@@ -74,14 +75,15 @@ private fun inter(opticalSize: Float) = FontFamily(
     },
 )
 
-private val Text = inter(14f)
+/** For everything that is read at normal size. */
+val Plain = inter(14f)
 
 /** For headlines: the same typeface drawn for large sizes. */
 val Display = inter(32f)
 
 private val InterTypography = Typography().run {
-    fun TextStyle.large() = copy(fontFamily = Display)
-    fun TextStyle.small() = copy(fontFamily = Text)
+    fun TextStyle.large() = copy(fontFamily = Display, letterSpacing = 0.sp)
+    fun TextStyle.small() = copy(fontFamily = Plain, letterSpacing = 0.sp)
     Typography(
         displayLarge.large(), displayMedium.large(), displaySmall.large(),
         headlineLarge.large(), headlineMedium.large(), headlineSmall.large(),

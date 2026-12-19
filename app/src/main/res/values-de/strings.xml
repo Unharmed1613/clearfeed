@@ -30,7 +30,7 @@
     <string name="sources">Quellen</string>
     <string name="no_sources">Noch keine Quellen.</string>
     <string name="add_source">Quelle hinzufügen</string>
-    <string name="address_label">Adresse einer Website oder eines Feeds</string>
+    <string name="address_label">Website oder Feed</string>
     <string name="find_feed">Feed suchen</string>
     <string name="searching">Feed wird gesucht</string>
     <string name="group_news">Nachrichten</string>

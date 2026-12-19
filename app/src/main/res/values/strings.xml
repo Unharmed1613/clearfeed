@@ -34,7 +34,7 @@
     <string name="sources">Sources</string>
     <string name="no_sources">No sources yet.</string>
     <string name="add_source">Add source</string>
-    <string name="address_label">Website or feed address</string>
+    <string name="address_label">Website or feed</string>
     <string name="find_feed">Find feed</string>
     <string name="searching">Looking for the feed</string>
     <string name="group_news">News</string>
