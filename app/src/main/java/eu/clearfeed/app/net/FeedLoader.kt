@@ -1,0 +1,98 @@
+package eu.clearfeed.app.net
+
+import eu.clearfeed.app.core.feed.FeedParser
+import eu.clearfeed.app.core.url.Urls
+import eu.clearfeed.app.data.LoadError
+import eu.clearfeed.app.data.Source
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.ConcurrentHashMap
+
+/** Sources that answered (also with "nothing new") and sources that did not. */
+data class RefreshResult(val loaded: Int, val failed: Int)
+
+/** Loads feeds side by side. A load once begun belongs to the app, not to the screen that asked for it. */
+class FeedLoader(private val http: Http, private val target: LoadTarget, private val now: () -> Long) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val hosts = ConcurrentHashMap<String, Mutex>()
+    private val slots = Semaphore(MAX_REQUESTS)
+
+    private val lock = Any()
+    private var refresh: Deferred<RefreshResult>? = null
+    private val loads = mutableMapOf<Long, Deferred<Boolean>>()
+
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    /** Joins a refresh that is already running. */
+    suspend fun refreshAll(): RefreshResult = synchronized(lock) {
+        refresh ?: scope.async {
+            try {
+                val results = target.sourcesToLoad().map { load(it) }.awaitAll()
+                target.cleanUp()
+                RefreshResult(loaded = results.count { it }, failed = results.count { !it })
+            } finally {
+                synchronized(lock) { refresh = null; noteRunning() }
+            }
+        }.also { refresh = it; noteRunning() }
+    }.await()
+
+    suspend fun refresh(sourceId: Long) {
+        target.sourcesToLoad().find { it.id == sourceId }?.let { load(it).await() }
+    }
+
+    /** True if the source answered. Joins a load of the same source that is already running. */
+    private fun load(source: Source): Deferred<Boolean> = synchronized(lock) {
+        loads[source.id] ?: scope.async {
+            try {
+                fetch(source)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // For example no space left: this source fails, the others go on.
+                false
+            } finally {
+                synchronized(lock) { loads.remove(source.id); noteRunning() }
+            }
+        }.also { loads[source.id] = it; noteRunning() }
+    }
+
+    private fun noteRunning() { _running.value = refresh != null || loads.isNotEmpty() }
+
+    private suspend fun fetch(source: Source): Boolean {
+        // The host first: whoever waits for a host must not occupy a slot.
+        val fetched = hosts.computeIfAbsent(Urls.host(source.feedUrl)) { Mutex() }.withLock {
+            slots.withPermit { http.get(source.feedUrl, source.etag, source.lastModified) }
+        }
+        when (fetched) {
+            Fetched.Unchanged -> target.applyUnchanged(source.id)
+            is Fetched.Failed -> {
+                target.applyError(source.id, fetched.error, fetched.retryAfterMs?.let { now() + it })
+                return false
+            }
+            is Fetched.Body -> {
+                val feed = FeedParser.parse(fetched.bytes, fetched.charset, fetched.finalUrl)
+                if (feed == null) {
+                    target.applyError(source.id, LoadError.NOT_A_FEED, null)
+                    return false
+                }
+                target.applyFeed(source.id, feed, fetched.etag, fetched.lastModified)
+            }
+        }
+        return true
+    }
+
+    private companion object { const val MAX_REQUESTS = 6 }
+}
