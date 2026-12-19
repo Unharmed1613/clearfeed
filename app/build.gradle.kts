@@ -60,10 +60,10 @@ android {
 
     androidResources { generateLocaleConfig = true }
 
-    // Sample data for trying the app out; never part of a release.
+    // Name of the test app and sample data; never part of a release.
     sourceSets {
-        getByName("debug") { kotlin.directories.add("src/samples/java"); manifest.srcFile("src/samples/AndroidManifest.xml") }
-        getByName("trial") { kotlin.directories.add("src/samples/java"); manifest.srcFile("src/samples/AndroidManifest.xml") }
+        getByName("debug") { kotlin.directories.add("src/samples/java"); res.directories.add("src/samples/res"); manifest.srcFile("src/samples/AndroidManifest.xml") }
+        getByName("trial") { kotlin.directories.add("src/samples/java"); res.directories.add("src/samples/res"); manifest.srcFile("src/samples/AndroidManifest.xml") }
     }
 }
 
