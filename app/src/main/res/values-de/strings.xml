@@ -66,7 +66,6 @@
     <string name="error_too_large">Der Feed ist zu groß</string>
 
     <string name="share">Teilen</string>
-    <string name="keep_unread">Ungelesen lassen</string>
     <string name="open_in_browser">Im Browser öffnen</string>
     <string name="view_in_browser">Im Browser ansehen: %s</string>
     <string name="no_text">Der Feed enthält zu diesem Beitrag keinen Text.</string>

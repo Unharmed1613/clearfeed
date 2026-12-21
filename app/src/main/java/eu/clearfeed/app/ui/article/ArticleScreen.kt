@@ -18,7 +18,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,10 +58,8 @@ fun ArticleScreen(store: FeedStore, id: Long, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
 
-    // Only opening marks as read, not turning the phone afterwards.
-    var opened by rememberSaveable { mutableStateOf(false) }
-    var keptUnread by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!opened) { opened = true; model.markRead() } }
+    // Opening does not mark as read, only the reader does. The list holds unread articles only, so every article starts unread.
+    var read by rememberSaveable { mutableStateOf(false) }
 
     val noBrowser = stringResource(R.string.no_browser)
     fun start(intent: Intent) {
@@ -77,7 +74,7 @@ fun ArticleScreen(store: FeedStore, id: Long, back: () -> Unit) {
             title = null, back = back,
             actions = {
                 if (article != null && url != null) IconAction(R.drawable.ic_share, stringResource(R.string.share)) { start(share(article.title, url)) }
-                if (article != null) KeepUnreadMenu(keptUnread) { keptUnread = !keptUnread; if (keptUnread) model.markUnread() else model.markRead() }
+                if (article != null) MarkReadMenu(read) { read = !read; if (read) model.markRead() else model.markUnread() }
             },
             bottom = url?.let { { Button({ browse(it) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.open_in_browser)) } } },
         ) {
@@ -103,14 +100,14 @@ private fun Head(context: Context, article: ArticleUi) {
 }
 
 @Composable
-private fun KeepUnreadMenu(kept: Boolean, toggle: () -> Unit) {
+private fun MarkReadMenu(read: Boolean, toggle: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         IconAction(R.drawable.ic_more, stringResource(R.string.more_options)) { menu = true }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(
-                { Text(stringResource(R.string.keep_unread)) }, { menu = false; toggle() }, Modifier.semantics { selected = kept },
-                trailingIcon = if (kept) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null) }) else null,
+                { Text(stringResource(R.string.mark_read)) }, { menu = false; toggle() }, Modifier.semantics { selected = read },
+                trailingIcon = if (read) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null) }) else null,
             )
         }
     }

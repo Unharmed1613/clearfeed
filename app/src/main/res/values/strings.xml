@@ -70,7 +70,6 @@
     <string name="error_too_large">The feed is too large</string>
 
     <string name="share">Share</string>
-    <string name="keep_unread">Keep unread</string>
     <string name="open_in_browser">Open in browser</string>
     <string name="view_in_browser">View in browser: %s</string>
     <string name="no_text">The feed contains no text for this article.</string>

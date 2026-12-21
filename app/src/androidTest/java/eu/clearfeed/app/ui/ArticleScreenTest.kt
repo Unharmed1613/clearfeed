@@ -87,39 +87,43 @@ class ArticleScreenTest {
         rule.waitForIdle()
     }
 
-    @Test fun openingMarksReadAndReturnHidesItem() {
-        data.source("A", data.item("Eins", 1, "<p>Der Text.</p>"), data.item("Zwei", 2))
-        open("Eins")
-        waitFor("Der Text.")
-        assertEquals(listOf("Zwei"), unread())
-        back()
-        waitFor("Zwei")
-        assertTrue(nodes("Eins").isEmpty())
-    }
-
-    @Test fun keepUnreadLeavesItInTheList() {
+    @Test fun openingLeavesItUnreadInTheList() {
         data.source("A", data.item("Eins", 1, "<p>Der Text.</p>"))
         open("Eins")
-        menu(R.string.keep_unread)
-        rule.waitUntil(5_000) { unread() == listOf("Eins") }
+        waitFor("Der Text.")
+        rule.waitForIdle()
+        assertEquals(listOf("Eins"), unread())
         back()
         waitFor(text(R.string.mark_all_read))
         rule.onNodeWithText("Eins").assertIsDisplayed()
     }
 
-    @Test fun rotationAfterKeepUnreadStaysUnread() {
+    @Test fun markReadHidesItemOnReturn() {
+        data.source("A", data.item("Eins", 1, "<p>Der Text.</p>"), data.item("Zwei", 2))
+        open("Eins")
+        waitFor("Der Text.")
+        menu(R.string.mark_read)
+        rule.waitUntil(5_000) { unread() == listOf("Zwei") }
+        back()
+        waitFor("Zwei")
+        assertTrue(nodes("Eins").isEmpty())
+    }
+
+    @Test fun markReadCanBeTakenBackAfterRotation() {
         data.source("A", data.item("Eins", 1, "<p>Der Text.</p>"))
         val restoration = StateRestorationTester(rule)
         restoration.setContent { Content() }
         waitFor("Eins")
         rule.onNodeWithText("Eins").performClick()
         waitFor("Der Text.")
-        menu(R.string.keep_unread)
-        rule.waitUntil(5_000) { unread() == listOf("Eins") }
+        menu(R.string.mark_read)
+        rule.waitUntil(5_000) { unread().isEmpty() }
         restoration.emulateSavedInstanceStateRestore()
         waitFor("Der Text.")
         rule.waitForIdle()
-        assertEquals(listOf("Eins"), unread())
+        assertTrue(unread().isEmpty())
+        menu(R.string.mark_read)
+        rule.waitUntil(5_000) { unread() == listOf("Eins") }
     }
 
     @Test fun openInBrowserUsesCleanUrl() {
@@ -236,7 +240,7 @@ class ArticleScreenTest {
         waitFor("Beitrag 31")
         rule.waitForIdle()
         assertEquals(before, top("Beitrag 31"))
-        assertTrue(nodes("Beitrag 34").isEmpty())
+        rule.onNodeWithText("Beitrag 34").assertExists()
     }
 
     @Test fun noBrowserInstalledShowsMessage() {

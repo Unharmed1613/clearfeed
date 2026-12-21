@@ -40,7 +40,7 @@ class SourcesUiTest {
     private val refresher = FakeRefresher()
     private val web = FakeWeb()
     private val list by lazy { ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)) }
-    private val add by lazy { AddSourceViewModel(data.store, FeedFinder(web.http, now = { Instant.parse("2026-12-19T20:00:00Z").toEpochMilli() }), refresher) }
+    private val add by lazy { AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher) }
     private val manage by lazy { SourcesViewModel(data.store) }
 
     @After fun close() = data.close()

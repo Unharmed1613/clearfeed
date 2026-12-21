@@ -1,6 +1,8 @@
 package eu.clearfeed.app.ui
 
 import eu.clearfeed.app.net.Http
+import java.time.LocalDate
+import java.time.ZoneOffset
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -20,5 +22,5 @@ class FakeWeb(val pages: MutableMap<String, String> = mutableMapOf()) {
     val http = Http(client, "test")
 }
 
-fun rss(title: String, vararg items: String, date: String = "2026-12-19") = "<rss><channel><title>$title</title>" +
+fun rss(title: String, vararg items: String, date: String = LocalDate.now(ZoneOffset.UTC).toString()) = "<rss><channel><title>$title</title>" +
     items.joinToString("") { "<item><title>$it</title><guid>$it</guid><dc:date>$date</dc:date></item>" } + "</channel></rss>"
