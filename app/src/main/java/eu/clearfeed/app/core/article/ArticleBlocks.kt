@@ -35,7 +35,7 @@ fun articleBlocks(html: String, baseUrl: String?): List<Block> {
 }
 
 private val whitespace = Regex("[ \t\n\r\u000C]+")
-private val removed = setOf("script", "style", "form", "button", "input", "select", "textarea", "svg", "template", "nav", "head", "title", "meta", "link", "canvas", "math", "dialog")
+private val neverShown = setOf("script", "style", "form", "button", "input", "select", "textarea", "svg", "template", "nav", "head", "title", "meta", "link", "canvas", "math", "dialog")
 private val embeds = setOf("iframe", "video", "audio", "embed", "object")
 private val hiddenStyle = Regex("""display\s*:\s*none""", RegexOption.IGNORE_CASE)
 private val tinyStyle = Regex("""(?:^|[;\s])(?:width|height)\s*:\s*[0-2](?:px)?\s*(?:;|$)""", RegexOption.IGNORE_CASE)
@@ -44,6 +44,8 @@ private val tinyStyle = Regex("""(?:^|[;\s])(?:width|height)\s*:\s*[0-2](?:px)?\
 private val srcsetSize = Regex("""(\d{1,9}(?:\.\d+)?)([wx])(?:,(.*))?""")
 private const val MAX_IMAGE_WIDTH = 1600
 private const val MAX_DEPTH = 150
+
+internal fun Element.isNeverShown() = normalName() in neverShown || hasAttr("hidden") || hiddenStyle.containsMatchIn(attr("style"))
 
 private class BlockBuilder(private val baseUrl: String?) {
     private sealed interface Container {
@@ -74,7 +76,7 @@ private class BlockBuilder(private val baseUrl: String?) {
         // Nobody writes this deep; a hostile page must not exhaust the stack.
         if (depth > MAX_DEPTH) return append(node.text())
         val name = node.normalName()
-        if (name in removed || node.hasAttr("hidden") || hiddenStyle.containsMatchIn(node.attr("style"))) return
+        if (node.isNeverShown()) return
         when (name) {
             "br" -> lineBreak()
             "hr" -> flush()
