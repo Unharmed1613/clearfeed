@@ -121,6 +121,29 @@ class FeedLoaderTest {
     @Test fun oneRequestPerHostAtATime() = assertEquals(1, peak(*Array(4) { web.url("a", "/$it") }))
     @Test fun atMostSixRequestsAtOnce() = peak(*Array(15) { web.url("h$it") }).let { assertTrue("$it", it in 2..6) }
 
+    /** The highest number of feeds that were being stored at the same time. */
+    private fun storing(size: Int): Int {
+        val feed = rss("x") + " ".repeat(size)
+        web.answer = { MockResponse(body = feed) }
+        val active = AtomicInteger(); val peak = AtomicInteger()
+        val target = Target(*Array(4) { web.url("h$it") })
+        val slow = object : LoadTarget by target {
+            override suspend fun applyFeed(sourceId: Long, feed: ParsedFeed, etag: String?, lastModified: String?) {
+                peak.accumulateAndGet(active.incrementAndGet(), ::maxOf)
+                delay(300)
+                active.decrementAndGet()
+            }
+        }
+        assertEquals(4, runBlocking { loader(slow).refreshAll() }.loaded)
+        return peak.get()
+    }
+
+    /** Several of them at once do not fit into the memory of a phone. */
+    @Test fun hugeFeedsAreReadOneByOne() {
+        assertEquals(1, storing(2_100_000))
+        assertTrue(storing(1_000) > 1)
+    }
+
     @Test fun retryAfterIsRespected() = runBlocking {
         web.answer = { MockResponse.Builder().code(429).addHeader("Retry-After", "60").build() }
         val target = Target(web.url("a"))

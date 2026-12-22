@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 /** Sources that answered (also with "nothing new") and sources that did not. */
@@ -36,6 +38,9 @@ class FeedLoader(
 ) : Refresher {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val slots = Semaphore(MAX_REQUESTS)
+
+    /** Reading a feed takes many times its size in memory; only one huge one at a time fits. */
+    private val huge = Mutex()
 
     private val lock = Any()
     private var refresh: Deferred<RefreshResult?>? = null
@@ -110,17 +115,19 @@ class FeedLoader(
                 target.applyError(source.id, fetched.error, fetched.retryAfterMs?.let { now() + it })
                 return false
             }
-            is Fetched.Body -> {
-                val feed = FeedParser.parse(fetched.bytes, fetched.charset, fetched.finalUrl)
-                if (feed == null) {
-                    target.applyError(source.id, LoadError.NOT_A_FEED, null)
-                    return false
-                }
-                target.applyFeed(source.id, feed, fetched.etag, fetched.lastModified)
-            }
+            is Fetched.Body -> return if (fetched.bytes.size > HUGE_BYTES) huge.withLock { store(source, fetched) } else store(source, fetched)
         }
         return true
     }
 
-    private companion object { const val MAX_REQUESTS = 6 }
+    private suspend fun store(source: Source, body: Fetched.Body): Boolean {
+        val feed = FeedParser.parse(body.bytes, body.charset, body.finalUrl)
+        if (feed == null) target.applyError(source.id, LoadError.NOT_A_FEED, null) else target.applyFeed(source.id, feed, body.etag, body.lastModified)
+        return feed != null
+    }
+
+    private companion object {
+        const val MAX_REQUESTS = 6
+        const val HUGE_BYTES = 2 * 1024 * 1024
+    }
 }
