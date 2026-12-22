@@ -1,7 +1,6 @@
 package eu.clearfeed.app.net
 
 import eu.clearfeed.app.core.feed.FeedParser
-import eu.clearfeed.app.core.url.Urls
 import eu.clearfeed.app.data.LoadError
 import eu.clearfeed.app.data.Source
 import kotlinx.coroutines.CancellationException
@@ -15,11 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import java.util.concurrent.ConcurrentHashMap
 
 /** Sources that answered (also with "nothing new") and sources that did not. */
 data class RefreshResult(val loaded: Int, val failed: Int)
@@ -35,9 +31,10 @@ interface Refresher {
  * Loads feeds side by side. A load once begun belongs to the app, not to the screen that asked for it.
  * While the app is not [visible] no request begins; whoever asked for one waits for the app to come back.
  */
-class FeedLoader(private val http: Http, private val target: LoadTarget, private val visible: StateFlow<Boolean>, private val now: () -> Long) : Refresher {
+class FeedLoader(
+    private val http: Http, private val target: LoadTarget, private val visible: StateFlow<Boolean>, private val gate: HostGate, private val now: () -> Long,
+) : Refresher {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val hosts = ConcurrentHashMap<String, Mutex>()
     private val slots = Semaphore(MAX_REQUESTS)
 
     private val lock = Any()
@@ -100,8 +97,12 @@ class FeedLoader(private val http: Http, private val target: LoadTarget, private
 
     private suspend fun fetch(source: Source): Boolean? {
         // The host first: whoever waits for a host must not occupy a slot.
-        val fetched = hosts.computeIfAbsent(Urls.host(source.feedUrl)) { Mutex() }.withLock {
-            slots.withPermit { if (visible.value) http.get(source.feedUrl, source.etag, source.lastModified) else null }
+        val fetched = gate.one(source.feedUrl) {
+            // Another source of the same server may have been told to wait a moment ago.
+            val pause = gate.pausedUntil(source.feedUrl)
+            if (pause != null) Fetched.Failed(LoadError.REFUSED, pause - now())
+            else slots.withPermit { if (visible.value) http.get(source.feedUrl, source.etag, source.lastModified) else null }
+                .also { if (it is Fetched.Failed && it.retryAfterMs != null) gate.pause(source.feedUrl, now() + it.retryAfterMs) }
         } ?: return null
         when (fetched) {
             Fetched.Unchanged -> target.applyUnchanged(source.id)

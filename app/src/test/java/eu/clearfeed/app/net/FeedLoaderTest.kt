@@ -37,7 +37,7 @@ class FeedLoaderTest {
         override suspend fun cleanUp() { applied += "cleanUp" }
     }
     private val visible = MutableStateFlow(true)
-    private fun loader(target: LoadTarget) = FeedLoader(web.http, target, visible) { now }
+    private fun loader(target: LoadTarget) = FeedLoader(web.http, target, visible, HostGate { now }) { now }
     private suspend fun until(condition: () -> Boolean) = withTimeout(10_000) { while (!condition()) delay(5) }
 
     @After fun close() = web.close()
@@ -131,6 +131,15 @@ class FeedLoaderTest {
         now += 60_000
         loader.refreshAll()
         assertEquals(2, web.requests.size)
+    }
+
+    @Test fun pauseCountsForAllSourcesOfTheHost() = runBlocking {
+        web.answer = { MockResponse.Builder().code(429).addHeader("Retry-After", "60").build() }
+        val target = Target(web.url("a", "/1"), web.url("a", "/2"))
+        assertEquals(RefreshResult(loaded = 0, failed = 2), loader(target).refreshAll())
+        assertEquals(1, web.requests.size)
+        assertEquals(setOf("1 REFUSED", "2 REFUSED", "cleanUp"), target.applied.toSet())
+        assertEquals(listOf<Long?>(now + 60_000, now + 60_000), target.sources.map { it.notBefore })
     }
 
     @Test fun htmlWithStatus200IsNotAFeed() = runBlocking {

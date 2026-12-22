@@ -5,6 +5,7 @@ import androidx.room.Room
 import eu.clearfeed.app.data.FeedDb
 import eu.clearfeed.app.data.FeedStore
 import eu.clearfeed.app.net.FeedLoader
+import eu.clearfeed.app.net.HostGate
 import eu.clearfeed.app.net.Http
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.httpClient
@@ -22,7 +23,8 @@ class Graph(context: Context) {
     val visible = MutableStateFlow(false)
 
     val store = FeedStore(db, now)
-    val loader = FeedLoader(Http(client, userAgent), store, visible, now)
+    private val gate = HostGate(now)
+    val loader = FeedLoader(Http(client, userAgent), store, visible, gate, now)
     val policy = RefreshPolicy(now)
     val finder = FeedFinder(Http(client, userAgent, visible = visible), now = now)
 }
