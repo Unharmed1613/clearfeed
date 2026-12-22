@@ -26,6 +26,7 @@
     <string name="all_read">All read.</string>
     <string name="last_loaded">Last loaded: %s</string>
     <string name="nothing_loaded">Nothing could be loaded. Check your internet connection.</string>
+    <string name="storage_full">This could not be saved. Is the storage full?</string>
     <string name="more_options">More options</string>
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
@@ -68,6 +69,7 @@
     <string name="error_server">The server reports a problem</string>
     <string name="error_not_a_feed">The address does not return a feed</string>
     <string name="error_too_large">The feed is too large</string>
+    <string name="error_other">Something went wrong while loading</string>
 
     <string name="share">Share</string>
     <string name="open_in_browser">Open in browser</string>

@@ -68,12 +68,14 @@ fun AddSourceScreen(model: AddSourceViewModel, back: (() -> Unit)?, done: () -> 
     val addedHere by model.addedHere.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
     val toRemove by model.toRemove.collectAsStateWithLifecycle()
+    val storageFull by model.storageFull.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
     val german = LocalConfiguration.current.locales[0].language == "de"
     val feedUrls = sources.map { it.feedUrl }.toSet()
 
     Page(stringResource(R.string.what_to_read), back, bottom = { Button(done, Modifier.heightIn(min = 48.dp), enabled = sources.isNotEmpty()) { Text(stringResource(R.string.done)) } }) {
         item("address") { AddressField(input, { input = it; model.onInputChanged() }, find = { model.find(input) }) }
+        if (storageFull) item("full") { StorageFull() }
         item("result") {
             Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                 when (val current = search) {

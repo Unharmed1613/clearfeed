@@ -7,7 +7,10 @@ import eu.clearfeed.app.core.article.articleBlocks
 import eu.clearfeed.app.core.url.Urls
 import eu.clearfeed.app.data.Article
 import eu.clearfeed.app.data.FeedStore
+import eu.clearfeed.app.ui.tryWrite
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +51,6 @@ class ArticleViewModel(private val store: FeedStore, private val id: Long) : Vie
         )
     }
 
-    fun markRead() { viewModelScope.launch { store.markRead(id) } }
-    fun markUnread() { viewModelScope.launch { store.markUnread(id) } }
+    /** Says whether it worked. */
+    fun mark(read: Boolean): Deferred<Boolean> = viewModelScope.async { tryWrite { if (read) store.markRead(id) else store.markUnread(id) } }
 }

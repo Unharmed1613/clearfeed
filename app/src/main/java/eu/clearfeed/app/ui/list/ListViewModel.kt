@@ -5,7 +5,13 @@ import androidx.lifecycle.viewModelScope
 import eu.clearfeed.app.data.FeedStore
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.Refresher
+import eu.clearfeed.app.ui.tryWrite
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,9 +19,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
 
 class ListViewModel(private val store: FeedStore, private val loader: Refresher, private val policy: RefreshPolicy) : ViewModel() {
     /** Where and when the user looks at the list. */
@@ -23,7 +29,8 @@ class ListViewModel(private val store: FeedStore, private val loader: Refresher,
     private class Shown(val rows: List<Row>, val count: Int, val waiting: Int, val horizonId: Long)
 
     private val view = MutableStateFlow(View())
-    private val undo = MutableStateFlow<Undo?>(null)
+    private data class Notes(val undo: Undo? = null, val pulled: Boolean = false, val storageFull: Boolean = false)
+    private val notes = MutableStateFlow(Notes())
 
     /** The highest article id the list may show. Follows the database at the top and stands still further down. */
     private var horizonId = 0L
@@ -40,8 +47,8 @@ class ListViewModel(private val store: FeedStore, private val loader: Refresher,
     }
 
     /** Null until the stored list has been read. */
-    val ui: StateFlow<ListUi?> = combine(shown, loader.running, loaded, undo) { shown, loading, loaded, undo ->
-        ListUi(shown.rows, shown.count, shown.waiting, shown.horizonId, loading, loaded.nothing, loaded.lastAt, undo)
+    val ui: StateFlow<ListUi?> = combine(shown, loader.running, loaded, notes) { shown, loading, loaded, notes ->
+        ListUi(shown.rows, shown.count, shown.waiting, shown.horizonId, loading, loaded.nothing, loaded.lastAt, notes.undo, notes.pulled, notes.storageFull)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private var inForeground = false
@@ -51,31 +58,47 @@ class ListViewModel(private val store: FeedStore, private val loader: Refresher,
         if (inForeground) return
         inForeground = true
         view.value = view.value.copy(today = LocalDate.now(), zone = ZoneId.systemDefault())
-        if (policy.onForeground()) load()
+        if (policy.onForeground()) viewModelScope.launch { load() }
     }
 
     fun onBackground() { inForeground = false }
-    fun onPull() = load()
-
-    private fun load() {
+    fun onPull() {
+        if (notes.value.pulled) return
+        notes.update { it.copy(pulled = true) }
         viewModelScope.launch {
-            if (loader.refreshAll().loaded > 0) policy.onRefreshed()
+            // The sign must be drawn once, otherwise it does not notice that it is over and stays.
+            joinAll(launch { load() }, launch { delay(SHORTEST_SIGN_MS) })
+            notes.update { it.copy(pulled = false) }
         }
     }
+
+    private suspend fun load() { if (loader.refreshAll().loaded > 0) policy.onRefreshed() }
 
     /** At the top, waiting articles move into the list. */
     fun onAtTop(atTop: Boolean) { view.value = view.value.copy(atTop = atTop) }
 
-    fun onRead(id: Long) { viewModelScope.launch { undo.value = Undo(store.markRead(id), 1) } }
+    /** Says whether it worked, so that a row swiped away can come back. */
+    fun onRead(id: Long): Deferred<Boolean> = write { val batch = store.markRead(id); { it.copy(undo = Undo(batch, 1)) } }
 
     /** [horizonId] is the one the list was drawn with: nothing is marked that was not in it. */
-    fun onAllRead(count: Int, horizonId: Long) { viewModelScope.launch { undo.value = Undo(store.markAllRead(horizonId), count) } }
+    fun onAllRead(count: Int, horizonId: Long) { write { val batch = store.markAllRead(horizonId); { it.copy(undo = Undo(batch, count)) } } }
 
     fun onUndo() {
-        val batch = undo.value?.batch ?: return
-        undo.value = null
-        viewModelScope.launch { store.undo(batch) }
+        val undone = notes.value.undo ?: return
+        notes.update { it.copy(undo = null) }
+        write { store.undo(undone.batch); { it } }
     }
 
-    fun onUndoExpired(expired: Undo) { undo.compareAndSet(expired, null) }
+    fun onUndoExpired(expired: Undo) = notes.update { if (it.undo == expired) it.copy(undo = null) else it }
+    fun onStorageFullExpired() = notes.update { it.copy(storageFull = false) }
+
+    /** [action] returns what changes on screen once it is stored. */
+    private fun write(action: suspend () -> (Notes) -> Notes): Deferred<Boolean> = viewModelScope.async {
+        var change: (Notes) -> Notes = { it }
+        val written = tryWrite { change = action() }
+        notes.update { change(it).copy(storageFull = !written) }
+        written
+    }
+
+    private companion object { const val SHORTEST_SIGN_MS = 300L }
 }

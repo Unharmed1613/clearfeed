@@ -60,6 +60,32 @@ class FeedLoaderTest {
         assertTrue("2 feed 1" in target.applied)
     }
 
+    @Test fun unexpectedErrorIsNoted() = runBlocking {
+        val target = Target(web.url("a"))
+        val broken = object : LoadTarget by target {
+            override suspend fun applyFeed(sourceId: Long, feed: ParsedFeed, etag: String?, lastModified: String?): Unit = throw IllegalStateException("bug")
+        }
+        assertEquals(RefreshResult(loaded = 0, failed = 1), loader(broken).refreshAll())
+        assertTrue("${target.applied}", "1 OTHER" in target.applied)
+    }
+
+    @Test fun failingDatabaseDoesNotThrow() = runBlocking {
+        val broken = object : LoadTarget by Target(web.url("a")) {
+            override suspend fun sourcesToLoad(): List<Source> = throw IllegalStateException("disk full")
+            override suspend fun cleanUp(): Unit = throw IllegalStateException("disk full")
+        }
+        val loader = loader(broken)
+        assertEquals(RefreshResult(0, 0), loader.refreshAll())
+        loader.refresh(1)
+    }
+
+    @Test fun failingCleanUpKeepsTheResult() = runBlocking {
+        val broken = object : LoadTarget by Target(web.url("a")) {
+            override suspend fun cleanUp(): Unit = throw IllegalStateException("disk full")
+        }
+        assertEquals(RefreshResult(1, 0), loader(broken).refreshAll())
+    }
+
     @Test fun unchangedCountsAsLoaded() = runBlocking {
         web.answer = { if (it.headers["If-None-Match"] == "e") MockResponse(code = 304) else MockResponse(code = 500) }
         val target = Target(web.url("a"))

@@ -6,7 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** Why a source could not be loaded. Stored by name. */
-enum class LoadError { OFFLINE, TIMEOUT, REFUSED, NOT_FOUND, SERVER, NOT_A_FEED, TOO_LARGE }
+enum class LoadError { OFFLINE, TIMEOUT, REFUSED, NOT_FOUND, SERVER, NOT_A_FEED, TOO_LARGE, OTHER }
 
 /** [notBefore] is when the server allows the next request, [filled] is false until the feed delivered its first articles. */
 @Entity(tableName = "source", indices = [Index("feedUrl", unique = true)])

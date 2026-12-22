@@ -50,7 +50,7 @@ class FeedLoader(private val http: Http, private val target: LoadTarget, private
     override suspend fun refreshAll(): RefreshResult = whenVisible { loadAll().await() }
 
     override suspend fun refresh(sourceId: Long) {
-        whenVisible { target.sourcesToLoad().find { it.id == sourceId }.let { if (it == null) false else load(it).await() } }
+        whenVisible { sourcesToLoad().find { it.id == sourceId }.let { if (it == null) false else load(it).await() } }
     }
 
     /** Tries again after the app was closed in between. [load] returns null if that kept it from loading. */
@@ -65,8 +65,8 @@ class FeedLoader(private val http: Http, private val target: LoadTarget, private
     private fun loadAll(): Deferred<RefreshResult?> = synchronized(lock) {
         refresh ?: scope.async {
             try {
-                val results = target.sourcesToLoad().map { load(it) }.awaitAll()
-                target.cleanUp()
+                val results = sourcesToLoad().map { load(it) }.awaitAll()
+                attempt { target.cleanUp() }
                 if (null in results) null else RefreshResult(loaded = results.count { it == true }, failed = results.count { it == false })
             } finally {
                 synchronized(lock) { refresh = null; noteRunning() }
@@ -83,12 +83,18 @@ class FeedLoader(private val http: Http, private val target: LoadTarget, private
                 throw e
             } catch (_: Exception) {
                 // For example no space left: this source fails, the others go on.
+                attempt { target.applyError(source.id, LoadError.OTHER, null) }
                 false
             } finally {
                 synchronized(lock) { loads.remove(source.id); noteRunning() }
             }
         }.also { loads[source.id] = it; noteRunning() }
     }
+
+    private suspend fun sourcesToLoad(): List<Source> = attempt { target.sourcesToLoad() }.orEmpty()
+
+    /** Null if the database fails, for example because the storage is full. */
+    private suspend fun <T> attempt(action: suspend () -> T): T? = try { action() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 
     private fun noteRunning() { _running.value = refresh != null || loads.isNotEmpty() }
 

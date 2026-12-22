@@ -61,6 +61,7 @@ fun ArticleScreen(store: FeedStore, id: Long, back: () -> Unit) {
     // Opening does not mark as read, only the reader does. The list holds unread articles only, so every article starts unread.
     var read by rememberSaveable { mutableStateOf(false) }
 
+    val storageFull = stringResource(R.string.storage_full)
     val noBrowser = stringResource(R.string.no_browser)
     fun start(intent: Intent) {
         try { context.startActivity(intent) } catch (_: ActivityNotFoundException) { scope.launch { messages.showSnackbar(noBrowser) } }
@@ -74,7 +75,12 @@ fun ArticleScreen(store: FeedStore, id: Long, back: () -> Unit) {
             title = null, back = back,
             actions = {
                 if (article != null && url != null) IconAction(R.drawable.ic_share, stringResource(R.string.share)) { start(share(article.title, url)) }
-                if (article != null) MarkReadMenu(read) { read = !read; if (read) model.markRead() else model.markUnread() }
+                if (article != null) MarkReadMenu(read) {
+                    val wanted = !read
+                    read = wanted
+                    val done = model.mark(wanted)
+                    scope.launch { if (!done.await()) { read = !wanted; messages.showSnackbar(storageFull) } }
+                }
             },
             bottom = url?.let { { Button({ browse(it) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.open_in_browser)) } } },
         ) {

@@ -10,6 +10,7 @@ import eu.clearfeed.app.sources.FeedFinder
 import eu.clearfeed.app.sources.FeedLink
 import eu.clearfeed.app.sources.FeedPreview
 import eu.clearfeed.app.sources.FindResult
+import eu.clearfeed.app.ui.tryWrite
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,7 +89,11 @@ class AddSourceViewModel(private val store: FeedStore, private val finder: FeedF
     fun onClosed() {
         onInputChanged()
         _addedHere.value = emptySet()
+        _storageFull.value = false
     }
 
-    private fun change(action: suspend () -> Unit) { viewModelScope.launch { changes.withLock { action() } } }
+    /** The last change could not be saved. */
+    private val _storageFull = MutableStateFlow(false)
+    val storageFull: StateFlow<Boolean> = _storageFull.asStateFlow()
+    private fun change(action: suspend () -> Unit) { viewModelScope.launch { changes.withLock { _storageFull.value = !tryWrite(action) } } }
 }

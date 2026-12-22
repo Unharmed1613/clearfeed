@@ -2,10 +2,13 @@ package eu.clearfeed.app.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import eu.clearfeed.app.R
@@ -231,5 +235,43 @@ class ListScreenTest {
         rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
         waitGone("Eins")
         assertTrue(unread() == listOf("Zwei"))
+    }
+
+    /** Writing fails the way it does without space, reading goes on. */
+    private fun fillStorage() = data.db.openHelper.writableDatabase
+        .execSQL("CREATE TRIGGER full BEFORE UPDATE ON article BEGIN SELECT RAISE(FAIL, 'full'); END")
+
+    @Test fun fullStorageShowsMessage() {
+        data.source("A", data.item("Eins", 1), data.item("Zwei", 2))
+        show()
+        waitFor("Eins")
+        val before = rule.onNodeWithText("Eins").fetchSemanticsNode().boundsInRoot
+        fillStorage()
+        rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
+        waitFor(text(R.string.storage_full))
+        rule.waitUntil(5_000) { rule.onNodeWithText("Eins").fetchSemanticsNode().boundsInRoot == before }
+        assertEquals(listOf("Eins", "Zwei"), unread())
+        data.db.openHelper.writableDatabase.execSQL("DROP TRIGGER full")
+        rule.onNodeWithText("Eins").performTouchInput { swipeRight() }
+        waitGone("Eins")
+        waitGone(text(R.string.storage_full))
+    }
+
+    private fun turningSign() = rule.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().size
+    /** How far the sign has been pulled down. */
+    private fun pulledDown() = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNodes()
+        .maxOfOrNull { it.config[SemanticsProperties.ProgressBarRangeInfo].current } ?: 0f
+
+    @Test fun pullSignGoesAwayWhenNothingRan() {
+        data.source("A", data.item("Eins", 1))
+        show()
+        waitFor("Eins")
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        rule.waitUntil(5_000) { refresher.refreshes == 1 }
+        rule.waitUntil(5_000) { turningSign() == 0 && pulledDown() == 0f }
+        refresher.running.value = true
+        waitFor(text(R.string.loading))
+        rule.waitForIdle()
+        assertEquals(0, turningSign())
     }
 }

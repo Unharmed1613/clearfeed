@@ -90,6 +90,7 @@ import eu.clearfeed.app.ui.date
 import eu.clearfeed.app.ui.moment
 import eu.clearfeed.app.ui.time
 import eu.clearfeed.app.ui.theme.Plain
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -98,7 +99,7 @@ import kotlin.math.sign
 private val Edge = 22.dp
 private val Meta = TextStyle(fontFamily = Plain, fontSize = 12.sp, lineHeight = 16.sp)
 private val Title = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
-private const val UNDO_MS = 5_000L
+private const val BAR_MS = 5_000L
 
 /** Quick, because the next swipe may already be on its way to the row that moves up. */
 private val CloseUp = spring(stiffness = 1_500f, visibilityThreshold = IntOffset.VisibilityThreshold)
@@ -119,14 +120,11 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
 
     LaunchedEffect(list) { snapshotFlow { list.atTop }.collect(model::onAtTop) }
 
-    // The sign belongs to the pull; loading by itself only shows as a word under the title.
-    var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(ui.loading) { if (!ui.loading) pulled = false }
-
     Box(Modifier.fillMaxSize().background(ground), Alignment.TopCenter) {
         PullToRefreshBox(
-            isRefreshing = pulled && ui.loading,
-            onRefresh = { pulled = true; model.onPull() },
+            // The sign belongs to the pull; loading by itself only shows as a word under the title.
+            isRefreshing = ui.pulled,
+            onRefresh = model::onPull,
             modifier = Modifier.widthIn(max = ContentWidth).fillMaxSize(),
         ) {
             LazyColumn(
@@ -157,6 +155,7 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
         }
 
         BottomArea(Modifier.align(Alignment.BottomCenter)) {
+            if (ui.storageFull) StorageFullBar(model::onStorageFullExpired)
             ui.undo?.let { UndoBar(it, model::onUndo, expired = { model.onUndoExpired(it) }) }
             if (ui.count > 0) {
                 Button({ model.onAllRead(ui.count, ui.horizonId) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mark_all_read)) }
@@ -215,7 +214,7 @@ private fun DayHeading(label: DayLabel, modifier: Modifier) {
 }
 
 @Composable
-private fun ArticleRow(item: ListItem, modifier: Modifier, open: () -> Unit, markRead: () -> Unit) {
+private fun ArticleRow(item: ListItem, modifier: Modifier, open: () -> Unit, markRead: () -> Deferred<Boolean>) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val markReadLabel = stringResource(R.string.mark_read)
@@ -248,9 +247,10 @@ private fun ArticleRow(item: ListItem, modifier: Modifier, open: () -> Unit, mar
 /**
  * Follows the finger to either side and reports [swiped] as soon as it is let go far enough.
  * The row then slides out by itself and cannot be caught again, so that quick swipes in a row all count.
+ * It comes back if [swiped] did not work.
  */
 @Composable
-private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composable () -> Unit) {
+private fun SwipeAway(modifier: Modifier, swiped: () -> Deferred<Boolean>, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f, visibilityThreshold = 1f) }
     var width by remember { mutableIntStateOf(0) }
@@ -264,8 +264,17 @@ private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composab
                 val direction = sign(offset.value)
                 val away = abs(offset.value) > width * 0.35f && velocity * direction > -fling || velocity * direction > fling
                 // Not tied to the gesture, which ends when another finger comes down.
-                scope.launch { offset.animateTo(if (away) direction * width else 0f, initialVelocity = velocity) }
-                if (away) { leaving = true; swiped() }
+                val slide = scope.launch { offset.animateTo(if (away) direction * width else 0f, initialVelocity = velocity) }
+                if (away) {
+                    leaving = true
+                    val done = swiped()
+                    scope.launch {
+                        if (done.await()) return@launch
+                        slide.join()
+                        offset.animateTo(0f)
+                        leaving = false
+                    }
+                }
             },
         ),
     ) {
@@ -282,14 +291,29 @@ private fun SwipeAway(modifier: Modifier, swiped: () -> Unit, content: @Composab
 }
 
 @Composable
-private fun UndoBar(undo: Undo, onUndo: () -> Unit, expired: () -> Unit) {
+private fun StorageFullBar(expired: () -> Unit) {
+    Expire(Unit, containsControls = false, expired)
+    Bar { Text(stringResource(R.string.storage_full), Modifier.padding(horizontal = 20.dp, vertical = 14.dp), fontSize = 14.sp, lineHeight = 20.sp) }
+}
+
+/** Longer for people who set their phone to give them more time. */
+@Composable
+private fun Expire(key: Any, containsControls: Boolean, expired: () -> Unit) {
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(undo) {
-        // Longer for people who set their phone to give them more time.
-        delay(accessibility?.calculateRecommendedTimeoutMillis(UNDO_MS, containsIcons = false, containsText = true, containsControls = true) ?: UNDO_MS)
+    LaunchedEffect(key) {
+        delay(accessibility?.calculateRecommendedTimeoutMillis(BAR_MS, containsIcons = false, containsText = true, containsControls = containsControls) ?: BAR_MS)
         expired()
     }
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+}
+
+@Composable
+private fun Bar(content: @Composable () -> Unit) =
+    Surface(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(24.dp), MaterialTheme.colorScheme.inverseSurface, content = content)
+
+@Composable
+private fun UndoBar(undo: Undo, onUndo: () -> Unit, expired: () -> Unit) {
+    Expire(undo, containsControls = true, expired)
+    Bar {
         Row(Modifier.heightIn(min = 48.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(pluralStringResource(R.plurals.marked_read, undo.count, undo.count), Modifier.weight(1f, fill = false).padding(vertical = 8.dp), fontSize = 14.sp, lineHeight = 20.sp)
             Spacer(Modifier.width(8.dp))

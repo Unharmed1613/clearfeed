@@ -8,10 +8,12 @@ import java.time.ZoneId
 /**
  * [count] is what the list shows, [waiting] what arrived since while the user was further down.
  * [offline] means that the last try failed for every source, [lastLoadedAt] is null if nothing was ever loaded.
+ * [pulled] is true while the user waits for a load they asked for, [storageFull] after something could not be saved.
  */
 data class ListUi(
     val rows: List<Row>, val count: Int, val waiting: Int, val horizonId: Long,
     val loading: Boolean, val offline: Boolean, val lastLoadedAt: Long?, val undo: Undo?,
+    val pulled: Boolean, val storageFull: Boolean,
 )
 
 sealed interface Row {

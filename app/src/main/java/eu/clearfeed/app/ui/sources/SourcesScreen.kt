@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,10 +46,12 @@ import eu.clearfeed.app.ui.moment
 @Composable
 fun SourcesScreen(model: SourcesViewModel, add: () -> Unit, back: () -> Unit) {
     val sources by model.sources.collectAsStateWithLifecycle()
+    val storageFull by model.storageFull.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Page(stringResource(R.string.sources), back, bottom = { Button(add, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.add_source)) } }) {
+        if (storageFull) item("full") { StorageFull() }
         val known = sources.orEmpty()
         if (known.isEmpty()) item { Text(stringResource(R.string.no_sources), Modifier.padding(horizontal = 22.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(known.sortedBy { it.name.lowercase() }, key = { it.id }) { source ->
@@ -91,6 +96,12 @@ private fun SourceRow(source: Source, modifier: Modifier, rename: () -> Unit, re
     }
 }
 
+@Composable
+fun StorageFull() = Text(
+    stringResource(R.string.storage_full), Modifier.padding(horizontal = 22.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    color = MaterialTheme.colorScheme.error, fontSize = 14.sp, lineHeight = 20.sp,
+)
+
 @get:StringRes
 private val LoadError.text
     get() = when (this) {
@@ -101,6 +112,7 @@ private val LoadError.text
         LoadError.SERVER -> R.string.error_server
         LoadError.NOT_A_FEED -> R.string.error_not_a_feed
         LoadError.TOO_LARGE -> R.string.error_too_large
+        LoadError.OTHER -> R.string.error_other
     }
 
 @Composable

@@ -21,4 +21,12 @@ class FeedDatesTest {
         for ((text, instant) in expected) assertEquals(text, Instant.parse(instant), FeedDates.parse(text))
         for (text in listOf("kaputt", "", "Sat, 39 Dec 2026 11:56:33 GMT", "2026-13-40T00:00:00Z")) assertNull(text, FeedDates.parse(text))
     }
+
+    /** Such a date is valid to java.time, but does not fit into milliseconds. */
+    @Test fun absurdYears() {
+        for (text in listOf("Sat, 19 Dec 999999999 11:56:33 +0000", "+999999999-01-01T00:00:00Z", "-999999999-01-01T00:00:00Z", "+10000-01-01T00:00:00Z", "1969-12-31T23:59:59Z")) {
+            assertNull(text, FeedDates.parse(text))
+        }
+        assertEquals(Instant.parse("9999-12-31T00:00:00Z"), FeedDates.parse("9999-12-31"))
+    }
 }
