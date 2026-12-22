@@ -117,6 +117,72 @@ class PageExtractorTest {
         assertHas(html("<div class='with-share'><div itemprop='articleBody' class='paywall'>${p("Zwei")}</div></div>"), "Zwei")
     }
 
+    /** Publishers build ids and classes from headlines and categories. */
+    @Test fun wordsOnHeadingsAndOnTheTextItselfStay() {
+        val html = html("<article>${p("Eins")}<h2 id='h-social-media'>Social Media</h2>${p("Zwei")}</article>")
+        assertHas(html, "Social Media")
+        assertHas(html("<div class='post category-social-media'>${p("Eins")}${p("Zwei")}${p("Drei")}</div><nav>${links("Menue", 40)}</nav>"), "Eins", "Zwei", "Drei")
+        assertHas(html("<article><div class='category-player'>${p("Eins")}${p("Zwei")}</div></article>"), "Eins", "Zwei")
+        val layout = html("<div class='layout has-comments'><article><h1>Titel</h1>${p("Eins", 900)}</article></div><article><h2>Teaser</h2>${p("Anreisser", 100)}</article>")
+        assertHas(layout, "Eins")
+        assertLacks(layout, "Anreisser")
+    }
+
+    @Test fun commentsLongerThanTheArticleAreGone() {
+        val html = html("<h1>Titel</h1><div>${p("Eins")}${p("Zwei")}${p("Drei")}<div class='comments'>${p("Meinung", 500).repeat(9)}</div></div>")
+        assertHas(html, "Eins", "Zwei", "Drei")
+        assertLacks(html, "Meinung")
+    }
+
+    @Test fun pageWithNothingButTeasersHasNoArticle() {
+        val teaser = "<article><h3><a href='/x'>Andere Meldung</a></h3>${p("Anreisser", 150)}</article>"
+        assertNull(extract(page("<h1>Seite</h1><p>Ein Satz.</p><div class='related_posts'><h1>Mehr</h1>${teaser.repeat(4)}</div>"))?.takeIf { "Anreisser" in it.html })
+    }
+
+    @Test fun paidPartIsNotShown() {
+        val head = """<script type='application/ld+json'>{"@type":"NewsArticle","isAccessibleForFree":false,"hasPart":[{"@type":"WebPageElement","isAccessibleForFree":"False","cssSelector":".rest"},{"isAccessibleForFree":false,"cssSelector":"[[kaputt"},{"isAccessibleForFree":true,"cssSelector":".frei"}]}</script>"""
+        val declared = extract(page("<article><div class='frei'>${p("Eins")}</div><div class='rest'>${p("Bezahlt", 900)}</div></article>", head))!!
+        assertTrue(declared.limited)
+        assertHas(declared.html, "Eins")
+        assertLacks(declared.html, "Bezahlt")
+        val worded = extract(page("<article>${p("Eins")}<div itemprop='articleBody' class='paywall'>${p("Bezahlt", 900)}</div></article>", head))!!
+        assertHas(worded.html, "Eins")
+        assertLacks(worded.html, "Bezahlt")
+        // Nothing free at all is still a paid article.
+        assertEquals(PageText("", url, limited = true), extract(page("<article class='rest'>${p("Bezahlt")}</article>", head)))
+    }
+
+    /** Page builders put every piece of text into its own box. */
+    @Test fun textInSeveralBoxesIsWhole() {
+        val boxes = html("<div id='seite'><div>${p("Eins").repeat(3)}</div><div>${p("Zwei").repeat(3)}</div><div>${p("Drei").repeat(4)}</div></div><div>${links("Verweis", 60)}</div>")
+        assertHas(boxes, "Eins", "Zwei", "Drei")
+        assertLacks(boxes, "Verweis")
+        assertHas(html("<div>" + listOf("Eins", "Zwei", "Drei").joinToString("") { "<section><div><div>${p(it)}</div></div></section>" } + "</div>"), "Eins", "Zwei", "Drei")
+    }
+
+    @Test(timeout = 5_000) fun thousandsOfCards() {
+        val cards = (1..8_000).joinToString("") { "<a href='/$it'><h3>Meldung $it</h3><p>Kurz.</p></a>" }
+        val html = html("<article>${p("Eins", 200_000)}$cards${p("Zwei")}</article>")
+        assertHas(html, "Eins", "Zwei")
+        assertLacks(html, "Meldung")
+    }
+
+    @Test fun linkedSectionHeadingsStay() {
+        val html = html("<article>${p("Eins")}<a name='k2'><h2>Anker</h2></a>${p("Zwei")}<a href='#k3'><h2>Sprung</h2></a>${p("Drei")}</article>")
+        assertHas(html, "Anker", "Sprung")
+    }
+
+    @Test fun sentenceBeforeALinkStays() {
+        val html = html("<article>${p("Eins")}<p>Der Minister schrieb auf X:</p><p><a href='https://x.example/1'>x.example/1</a></p>${p("Zwei")}</article>")
+        assertHas(html, "Der Minister schrieb auf X:")
+    }
+
+    @Test fun videoInAPlayerStays() {
+        val html = html("<article>${p("Eins")}<div class='video-player'><p>Video-Player</p><iframe src='https://www.youtube.com/embed/abc'></iframe></div><div class='player'>Abspielen</div></article>")
+        assertEquals("https://www.youtube.com/watch?v=abc", articleBlocks(html, url).filterIsInstance<Block.LinkOut>().single().url)
+        assertLacks(html, "Abspielen", "Video-Player")
+    }
+
     @Test fun picturesWithCaptionsStay() {
         val html = html("<article>${p("Eins")}<figure><img src='/b.jpg' alt='Boot'><figcaption>Ein Boot</figcaption></figure>${p("Zwei")}<p><a href='/gross.jpg'><img src='/c.jpg'></a></p></article>")
         val images = articleBlocks(html, url).filterIsInstance<Block.Image>()

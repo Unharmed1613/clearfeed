@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.room.withTransaction
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -38,9 +39,12 @@ import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -113,6 +117,24 @@ class ArticleScreenTest {
         back()
         waitFor("Zwei")
         assertTrue(nodes("Eins").isEmpty())
+    }
+
+    /** Feeds being stored can hold up the database longer than the reader stays. */
+    @Test fun markReadSurvivesLeavingAtOnce() {
+        data.source("A", data.item("Eins", 1, "<p>Der Text.</p>"))
+        open("Eins")
+        waitFor("Der Text.")
+        val busy = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val other = CoroutineScope(Dispatchers.IO).launch { data.db.withTransaction { busy.complete(Unit); release.await() } }
+        runBlocking { busy.await() }
+        rule.onNode(hasContentDescription(text(R.string.more_options))).performClick()
+        rule.onNodeWithText(text(R.string.mark_read)).performClick()
+        back()
+        rule.waitForIdle()
+        release.complete(Unit)
+        runBlocking { other.join() }
+        rule.waitUntil(5_000) { unread().isEmpty() }
     }
 
     @Test fun markReadCanBeTakenBackAfterRotation() {

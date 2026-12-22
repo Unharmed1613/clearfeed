@@ -65,7 +65,7 @@ class PageLoaderTest {
     /** A page nobody foresaw must not close the app, and again at every opening. */
     @Test fun pageThatCannotBeRead() {
         web.answer = { page(article(900)) }
-        for (error in listOf(IllegalStateException(), StackOverflowError())) {
+        for (error in listOf(IllegalStateException(), StackOverflowError(), OutOfMemoryError())) {
             val result = runBlocking { PageLoader(web.http, gate, { _, _, _ -> throw error }) { now }.load(web.url("a", "/1"), "") }
             assertEquals(failed(PageProblem.OTHER), result)
         }
@@ -83,7 +83,7 @@ class PageLoaderTest {
         web.answer = { page(article(399)) }
         assertEquals(failed(PageProblem.NO_TEXT), load())
         web.answer = { page(article(600)) }
-        assertEquals("shorter than the feed", failed(PageProblem.NO_TEXT), load(feed = "<p>${text(601)}</p>"))
+        assertEquals("shorter than the feed", failed(PageProblem.NO_TEXT), load(feed = "<p>${text(1_400)}</p>"))
         assertTrue(load(feed = "<p>${text(599)}</p>") is PageResult.Text)
         web.answer = { page("<html><body><nav>Menü</nav></body></html>") }
         assertEquals("no article", failed(PageProblem.NO_TEXT), load())
@@ -101,6 +101,26 @@ class PageLoaderTest {
         assertEquals(failed(PageProblem.NO_TEXT), load())
         web.answer = { page(article(900), "application/xhtml+xml") }
         assertTrue(load() is PageResult.Text)
+    }
+
+    /** A film must not use up the reader's data only to be thrown away. */
+    @Test fun otherFilesAreNotDownloaded() {
+        web.answer = { page("x".repeat(11_000_000), "video/mp4") }
+        assertEquals(failed(PageProblem.NO_TEXT), load())
+    }
+
+    @Test fun hugePageIsRefused() {
+        web.answer = { page(article(3_200_000)) }
+        assertEquals(failed(PageProblem.OTHER), load())
+    }
+
+    /** Short items are often complete in the feed; saying that something is missing would be wrong. */
+    @Test fun pageWithTheSameTextAsTheFeed() {
+        web.answer = { page(article(900)) }
+        val feed = "<p>${text(901)}</p>"
+        assertEquals(PageResult.Text(PageText(feed, web.url("a", "/1"), limited = false)), load(feed = feed))
+        assertEquals("cut off", failed(PageProblem.NO_TEXT), load(feed = "<p>${text(905)} …</p>"))
+        assertEquals("much more in the feed", failed(PageProblem.NO_TEXT), load(feed = "<p>${text(1_400)}</p>"))
     }
 
     @Test fun oldAddressIsUpgraded() {

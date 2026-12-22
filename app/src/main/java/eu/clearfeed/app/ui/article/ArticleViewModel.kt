@@ -15,6 +15,7 @@ import eu.clearfeed.app.net.feedHasWholeText
 import eu.clearfeed.app.ui.tryWrite
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +91,6 @@ class ArticleViewModel(private val store: FeedStore, private val pages: PageSour
         )
     }
 
-    /** Says whether it worked. */
-    fun mark(read: Boolean): Deferred<Boolean> = viewModelScope.async { tryWrite { if (read) store.markRead(id) else store.markUnread(id) } }
+    /** Says whether it worked. The reader may leave at once, the mark is still made. */
+    fun mark(read: Boolean): Deferred<Boolean> = viewModelScope.async { withContext(NonCancellable) { tryWrite { if (read) store.markRead(id) else store.markUnread(id) } } }
 }

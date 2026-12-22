@@ -26,7 +26,8 @@ private const val WHOLE_TEXT = 1_500
 private const val SHORTEST_TEXT = 400
 private val continued = Regex("""(…|\.\.\.|\[…]|\[\.\.\.]|weiterlesen|read more)[\s»›→>]*$""", RegexOption.IGNORE_CASE)
 
-fun feedHasWholeText(html: String): Boolean = textLength(html) >= WHOLE_TEXT && !continued.containsMatchIn(visibleText(html))
+fun feedHasWholeText(html: String): Boolean = textLength(html) >= WHOLE_TEXT && !isCutOff(html)
+private fun isCutOff(html: String) = continued.containsMatchIn(visibleText(html))
 
 /** Loads the page of an article, but never around a refusal, a consent page or a paywall. */
 class PageLoader(
@@ -41,7 +42,7 @@ class PageLoader(
         val address = url.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
         val fetched = gate.one(address) {
             if (gate.pausedUntil(address) != null) Fetched.Failed(LoadError.REFUSED, null)
-            else http.get(address).also { if (it is Fetched.Failed && it.retryAfterMs != null) gate.pause(address, now() + it.retryAfterMs) }
+            else http.get(address, types = pageTypes, maxBytes = MAX_PAGE_BYTES).also { if (it is Fetched.Failed && it.retryAfterMs != null) gate.pause(address, now() + it.retryAfterMs) }
         }
         when (fetched) {
             is Fetched.Body -> read(address, fetched, feedHtml)
@@ -66,11 +67,14 @@ class PageLoader(
             return PageResult.Failed(PageProblem.OTHER)
         } catch (_: StackOverflowError) {
             return PageResult.Failed(PageProblem.OTHER)
+        } catch (_: OutOfMemoryError) {
+            return PageResult.Failed(PageProblem.OTHER)
         } ?: return PageResult.Failed(PageProblem.NO_TEXT)
         val length = textLength(page.html)
         val inFeed = textLength(feedHtml)
         return when {
             page.limited -> PageResult.Text(if (length < inFeed) PageText(feedHtml, address, limited = true) else page)
+            length in SHORTEST_TEXT..inFeed && length >= inFeed * 0.8 && !isCutOff(feedHtml) -> PageResult.Text(PageText(feedHtml, address, limited = false))
             length < SHORTEST_TEXT || length <= inFeed -> PageResult.Failed(PageProblem.NO_TEXT)
             else -> PageResult.Text(page)
         }
@@ -79,6 +83,8 @@ class PageLoader(
     private fun asksForConsent(url: String) = url.toHttpUrlOrNull()?.let { "${it.host}${it.encodedPath}".lowercase() }.orEmpty().let { place -> consentWords.any { it in place } }
 
     private companion object {
+        /** Pages are much smaller than feeds, and taking them apart needs many times their size. */
+        const val MAX_PAGE_BYTES = 3L * 1024 * 1024
         val pageTypes = setOf("text/html", "application/xhtml+xml")
         val consentWords = listOf("zustimmung", "consent", "cookiewall")
     }
