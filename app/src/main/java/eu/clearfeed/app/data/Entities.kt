@@ -42,6 +42,10 @@ data class ArticleRow(
     val readAt: Long? = null,
 )
 
+/** The whole text of an article, loaded from its page. Apart from the article, so that loading the feed does not overwrite it. */
+@Entity(tableName = "page", foreignKeys = [ForeignKey(ArticleRow::class, ["id"], ["articleId"], onDelete = ForeignKey.CASCADE)])
+data class PageRow(@PrimaryKey val articleId: Long, val html: String, val baseUrl: String, val limited: Boolean)
+
 /** Articles of a source that are not new any more, kept as long as they are in its feed. */
 @Entity(
     tableName = "known",

@@ -1,6 +1,7 @@
 package eu.clearfeed.app.data
 
 import androidx.room.withTransaction
+import eu.clearfeed.app.core.article.PageText
 import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import eu.clearfeed.app.net.LoadTarget
@@ -45,7 +46,8 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarge
         // An article that left the feed for a while is still not new as long as it is stored.
         val old = (known + dao.articleKeys(sourceId)).toSet()
         val (seen, unseen) = feed.items.partition { it.key in old }
-        seen.forEach { dao.updateArticle(sourceId, it.key, it.title, it.url, it.html) }
+        // A changed article gets its new text from its page when it is opened again.
+        seen.forEach { if (dao.updateArticle(sourceId, it.key, it.title, it.url, it.html) > 0) dao.forgetPage(sourceId, it.key) }
 
         val listed = if (source.filled) unseen else {
             val recent = unseen.filter { it.time() >= loadedAt - FIRST_FILL_MS }
@@ -67,6 +69,14 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarge
     override suspend fun applyError(sourceId: Long, error: LoadError, notBefore: Long?) = dao.noteError(sourceId, error, notBefore)
 
     suspend fun article(id: Long): Article? = dao.article(id)
+
+    /** The whole text, if it has been loaded from the page of the article. */
+    suspend fun page(articleId: Long): PageText? = dao.page(articleId)?.let { PageText(it.html, it.baseUrl, it.limited) }
+
+    /** Does nothing if the article is gone. */
+    suspend fun savePage(articleId: Long, page: PageText) = db.withTransaction {
+        if (dao.article(articleId) != null) dao.insert(PageRow(articleId, page.html, page.baseUrl, page.limited))
+    }
 
     /** Returns the batch for [undo]. */
     suspend fun markRead(id: Long): Long = db.withTransaction { nextBatch().also { dao.markRead(id, it) } }

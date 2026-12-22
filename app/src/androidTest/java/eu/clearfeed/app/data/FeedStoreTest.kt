@@ -3,6 +3,7 @@ package eu.clearfeed.app.data
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import eu.clearfeed.app.core.article.PageText
 import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import kotlinx.coroutines.flow.first
@@ -255,5 +256,44 @@ class FeedStoreTest {
         val freed = source(ids[4]).colorIndex
         store.removeSource(ids[4])
         assertEquals(freed, source(add("https://neu.example/feed")).colorIndex)
+    }
+
+    private val page = PageText("<p>ganz</p>", "https://a.example/a", limited = true)
+
+    @Test fun pageIsKeptAcrossRefresh() = runTest {
+        val id = add(items = arrayOf(item("a", html = "kurz")))
+        assertNull(store.page(id("a")))
+        store.savePage(id("a"), page.copy(html = "alt"))
+        store.savePage(id("a"), page)
+        store.applyFeed(id, feed(item("a", html = "kurz")), null, null)
+        assertEquals(page, store.page(id("a")))
+    }
+
+    @Test fun changedArticleForgetsPage() = runTest {
+        val id = add(items = arrayOf(item("a"), item("b")))
+        store.savePage(id("a"), page)
+        store.savePage(id("b"), page)
+        store.applyFeed(id, feed(item("a", html = "neu"), item("b")), null, null)
+        assertNull(store.page(id("a")))
+        assertEquals(page, store.page(id("b")))
+    }
+
+    @Test fun pageGoesWithArticle() = runTest {
+        add(items = arrayOf(item("a")))
+        val a = id("a")
+        store.savePage(a, page)
+        now += 31 * DAY
+        store.cleanUp()
+        assertNull(store.page(a))
+        val source = add("https://b.example/feed", item("b"))
+        val b = id("b")
+        store.savePage(b, page)
+        store.removeSource(source)
+        assertNull(store.page(b))
+    }
+
+    @Test fun savePageForRemovedArticle() = runTest {
+        store.savePage(99, page)
+        assertNull(store.page(99))
     }
 }

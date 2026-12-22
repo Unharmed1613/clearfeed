@@ -62,6 +62,8 @@ android {
 
     // Name of the test app and sample data; never part of a release.
     sourceSets {
+        // Older versions of the database, to test the way from there.
+        getByName("androidTest") { assets.directories.add("schemas") }
         getByName("debug") { kotlin.directories.add("src/samples/java"); res.directories.add("src/samples/res"); manifest.srcFile("src/samples/AndroidManifest.xml") }
         getByName("trial") { kotlin.directories.add("src/samples/java"); res.directories.add("src/samples/res"); manifest.srcFile("src/samples/AndroidManifest.xml") }
     }
@@ -88,6 +90,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     debugImplementation(libs.compose.ui.test.manifest)
+    // Tests get the versions of the app, but room-testing needs a newer one than the app does.
+    constraints { debugImplementation(libs.kotlinx.serialization.core) }
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
@@ -101,4 +105,5 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.coroutines.test)
+    androidTestImplementation(libs.room.testing)
 }

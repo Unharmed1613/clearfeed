@@ -1,5 +1,6 @@
 package eu.clearfeed.app.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -9,7 +10,10 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 
-@Database(entities = [Source::class, ArticleRow::class, KnownRow::class], version = 1)
+@Database(
+    entities = [Source::class, ArticleRow::class, PageRow::class, KnownRow::class], version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class FeedDb : RoomDatabase() {
     abstract fun dao(): FeedDao
 }
@@ -46,7 +50,11 @@ interface FeedDao {
         """UPDATE article SET title = :title, url = :url, html = :html
         WHERE sourceId = :sourceId AND `key` = :key AND (title != :title OR url IS NOT :url OR html != :html)""",
     )
-    suspend fun updateArticle(sourceId: Long, key: String, title: String, url: String?, html: String)
+    suspend fun updateArticle(sourceId: Long, key: String, title: String, url: String?, html: String): Int
+
+    @Query("SELECT * FROM page WHERE articleId = :articleId") suspend fun page(articleId: Long): PageRow?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(page: PageRow)
+    @Query("DELETE FROM page WHERE articleId IN (SELECT id FROM article WHERE sourceId = :sourceId AND `key` = :key)") suspend fun forgetPage(sourceId: Long, key: String)
 
     @Query("SELECT MAX(readAt) FROM article") suspend fun lastBatch(): Long?
     @Query("UPDATE article SET readAt = :batch WHERE id = :id AND readAt IS NULL") suspend fun markRead(id: Long, batch: Long)

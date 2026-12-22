@@ -7,6 +7,7 @@ import eu.clearfeed.app.data.FeedStore
 import eu.clearfeed.app.net.FeedLoader
 import eu.clearfeed.app.net.HostGate
 import eu.clearfeed.app.net.Http
+import eu.clearfeed.app.net.PageLoader
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.httpClient
 import eu.clearfeed.app.sources.FeedFinder
@@ -25,6 +26,7 @@ class Graph(context: Context) {
     val store = FeedStore(db, now)
     private val gate = HostGate(now)
     val loader = FeedLoader(Http(client, userAgent), store, visible, gate, now)
+    val pages = PageLoader(Http(client, userAgent, visible = visible), gate, now)
     val policy = RefreshPolicy(now)
     val finder = FeedFinder(Http(client, userAgent, visible = visible), now = now)
 }
