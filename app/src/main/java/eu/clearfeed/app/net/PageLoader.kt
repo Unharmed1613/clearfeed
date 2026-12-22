@@ -29,7 +29,12 @@ private val continued = Regex("""(…|\.\.\.|\[…]|\[\.\.\.]|weiterlesen|read m
 fun feedHasWholeText(html: String): Boolean = textLength(html) >= WHOLE_TEXT && !continued.containsMatchIn(visibleText(html))
 
 /** Loads the page of an article, but never around a refusal, a consent page or a paywall. */
-class PageLoader(private val http: Http, private val gate: HostGate, private val now: () -> Long) : PageSource {
+class PageLoader(
+    private val http: Http,
+    private val gate: HostGate,
+    private val extract: (page: ByteArray, charset: String?, url: String) -> PageText? = PageExtractor::extract,
+    private val now: () -> Long,
+) : PageSource {
 
     override suspend fun load(url: String, feedHtml: String): PageResult = withContext(Dispatchers.Default) {
         // Many encrypted websites still name their articles with an old address.
@@ -54,7 +59,14 @@ class PageLoader(private val http: Http, private val gate: HostGate, private val
     private fun read(address: String, body: Fetched.Body, feedHtml: String): PageResult {
         if (asksForConsent(body.finalUrl) && !asksForConsent(address)) return PageResult.Failed(PageProblem.CONSENT)
         if (body.contentType?.lowercase() !in pageTypes) return PageResult.Failed(PageProblem.NO_TEXT)
-        val page = PageExtractor.extract(body.bytes, body.charset, body.finalUrl) ?: return PageResult.Failed(PageProblem.NO_TEXT)
+        val page = try {
+            extract(body.bytes, body.charset, body.finalUrl)
+        } catch (_: RuntimeException) {
+            // A page nobody foresaw must not close the app.
+            return PageResult.Failed(PageProblem.OTHER)
+        } catch (_: StackOverflowError) {
+            return PageResult.Failed(PageProblem.OTHER)
+        } ?: return PageResult.Failed(PageProblem.NO_TEXT)
         val length = textLength(page.html)
         val inFeed = textLength(feedHtml)
         return when {

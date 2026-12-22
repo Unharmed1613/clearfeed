@@ -62,6 +62,15 @@ class PageLoaderTest {
         assertTrue(load() is PageResult.Text)
     }
 
+    /** A page nobody foresaw must not close the app, and again at every opening. */
+    @Test fun pageThatCannotBeRead() {
+        web.answer = { page(article(900)) }
+        for (error in listOf(IllegalStateException(), StackOverflowError())) {
+            val result = runBlocking { PageLoader(web.http, gate, { _, _, _ -> throw error }) { now }.load(web.url("a", "/1"), "") }
+            assertEquals(failed(PageProblem.OTHER), result)
+        }
+    }
+
     @Test fun otherProblems() {
         web.answer = { MockResponse(code = 500) }
         assertEquals(failed(PageProblem.OTHER), load())

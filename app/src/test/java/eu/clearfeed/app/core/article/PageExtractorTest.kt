@@ -63,10 +63,57 @@ class PageExtractorTest {
         assertLacks(html, "Reklame")
     }
 
+    /** Teasers for other articles between the paragraphs: a link around picture, headline and text. */
+    @Test fun linkedCardsAreGone() {
+        val inner = "<a href='/x'><p>22.12.2026</p><h3>Andere Meldung</h3><p>${"Vorspann ".repeat(15)}</p></a>"
+        val html = html(
+            "<article>${p("Eins")}<div><div><img src='/karte.jpg'></div><div>$inner</div><span>mit Video</span></div>${p("Zwei")}" +
+                "<h2>Lesen Sie auch</h2><section><article>$inner</article><article>$inner</article></section>" +
+                "<h2><a href='/shop'>Verlinkte Zwischenzeile</a></h2><a href='/gross.jpg'><figure><img src='/bild.jpg'></figure></a>${p("Drei")}</article>",
+        )
+        assertHas(html, "Eins", "Zwei", "Drei", "Verlinkte Zwischenzeile", "bild.jpg")
+        assertLacks(html, "Andere Meldung", "Vorspann", "karte.jpg", "mit Video", "Lesen Sie auch")
+    }
+
+    @Test fun phrasesOfThePageAreGone() {
+        val html = html(
+            "<article><div>Inhaltsverzeichnis</div><p>Zu bevorzugten Quellen hinzufügen</p>${p("Eins")}<h3>Empfohlener redaktioneller Inhalt</h3><div><div>Empfohlener externer Inhalt</div>" +
+                "<p>An dieser Stelle finden Sie einen externen Inhalt von X.com, der den Artikel ergänzt.</p></div>" +
+                "<h2>More on Pixel:</h2><ul><li><a href='/1'>Something about it</a></li></ul><p>Das Inhaltsverzeichnis ist lang.</p></article>",
+        )
+        assertHas(html, "Eins", "Das Inhaltsverzeichnis ist lang.")
+        assertLacks(html, "<div>Inhaltsverzeichnis", "bevorzugten", "externe", "redaktioneller", "More on Pixel", "Something")
+    }
+
+    /** What only announced the teasers goes with them. */
+    @Test fun headingAloneGoesWithItsCards() {
+        val card = "<li><article><a href='/x'><h4>Andere Meldung</h4></a></article></li>"
+        val html = html("<article>${p("Eins")}<h2>Zwischentitel</h2><section><h3>Mehr aus Bremen</h3><ul>${card.repeat(5)}</ul></section>${p("Zwei")}</article>")
+        assertHas(html, "Eins", "Zwischentitel", "Zwei")
+        assertLacks(html, "Andere Meldung", "Mehr aus Bremen")
+    }
+
+    @Test fun relatedByDataAttributeIsGone() {
+        val html = html("<article>${p("Eins")}<section data-area='related_articles'><span>Mehr</span>${links("Verweis", 9)}</section>${p("Zwei")}</article>")
+        assertHas(html, "Eins", "Zwei")
+        assertLacks(html, "Verweis")
+    }
+
+    @Test fun phraseBesideAnEmptyBoxIsGone() {
+        val html = html("<article>${p("Eins")}<div><div class='symbol'></div>An dieser Stelle finden Sie einen externen Inhalt von X.com.</div></article>")
+        assertLacks(html, "externen")
+    }
+
+    @Test fun samePictureInTwoSizesIsShownOnce() {
+        val html = html("<article>${p("Eins")}<figure><picture><img src='/b_960.jpg' alt='Boot'></picture><picture><img src='/b_520.jpg' alt='Boot'></picture></figure><figure><img src='/1.jpg' alt=''><img src='/2.jpg' alt=''></figure></article>")
+        assertEquals(listOf("b_960.jpg", "1.jpg", "2.jpg"), articleBlocks(html, url).filterIsInstance<Block.Image>().map { it.url.substringAfterLast('/') })
+    }
+
     /** Publishers put all kinds of words on the containers of a whole page. */
     @Test fun containersOfTheArticleStay() {
         val html = extract("<html class='no-ad'><body class='has-share cookie'><main class='promo'><article id='social'>${p("Eins")}</article></main></body></html>")!!.html
         assertHas(html, "Eins")
+        assertHas(html("<div class='with-share'><article>${p("Drei")}</article></div>"), "Drei")
         assertHas(html("<div class='with-share'><div itemprop='articleBody' class='paywall'>${p("Zwei")}</div></div>"), "Zwei")
     }
 

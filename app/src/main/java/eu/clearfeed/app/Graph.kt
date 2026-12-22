@@ -26,7 +26,7 @@ class Graph(context: Context) {
     val store = FeedStore(db, now)
     private val gate = HostGate(now)
     val loader = FeedLoader(Http(client, userAgent), store, visible, gate, now)
-    val pages = PageLoader(Http(client, userAgent, visible = visible), gate, now)
+    val pages = PageLoader(Http(client, userAgent, visible = visible), gate, now = now)
     val policy = RefreshPolicy(now)
     val finder = FeedFinder(Http(client, userAgent, visible = visible), now = now)
 }

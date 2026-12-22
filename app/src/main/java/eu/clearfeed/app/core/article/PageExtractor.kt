@@ -24,14 +24,26 @@ object PageExtractor {
     private const val MAX_LENGTH = 500_000
     private const val MAX_JSON_DEPTH = 20
 
+    /** Characters around the link of a teaser, such as a date. */
+    private const val CARD_EXTRA = 40
+
     /** Parts that belong to the page and not to the article. */
     private val clutterTags = setOf("aside", "footer", "h1")
     private val clutterWords = setOf(
         "share", "social", "related", "recommendation", "newsletter", "comments", "breadcrumb", "advert", "advertisement", "ad",
-        "promo", "paywall", "cookie", "consent", "player",
+        "promo", "paywall", "cookie", "consent", "player", "comment", "banner", "bio", "dossier", "preferred", "taglist", "sendungsbezug",
     )
     private val wordEnd = Regex("""[-_\s]+""")
     private val whitespace = Regex("""\s+""")
+
+    /** What pages write between the lines, as a whole piece of text or as its beginning. */
+    private val phrases = Regex(
+        """(lesen sie auch|mehr zum thema|auch interessant|das könnte sie auch interessieren|inhaltsverzeichnis|dieses thema im programm|read more|read also|""" +
+            """related (articles|stories)|view all comments|loading subscription form|zu bevorzugten quellen hinzufügen|zur datenschutzerklärung|""" +
+            """externen inhalt anzeigen|empfohlener (externer|redaktioneller) inhalt)\s*[:….]*|(an dieser stelle finden sie einen externen inhalt|ich bin damit einverstanden, dass mir externe inhalte).*""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val pieces = setOf("p", "div", "span", "header", "a", "li", "h2", "h3", "h4", "h5", "h6")
     private const val ARTICLE_BODY = "[itemprop=articleBody]"
 
     /** Null if there is none. */
@@ -41,7 +53,10 @@ object PageExtractor {
         val limited = isPaid(document)
         removeClutter(document.body())
         val article = find(document.body()) ?: return null
+        removeCards(article)
         removeLinkLists(article)
+        removePhrases(article)
+        removeSmallerCopies(article)
         shorten(article)
         return PageText(article.html().trim(), document.baseUri(), limited)
     }
@@ -72,7 +87,10 @@ object PageExtractor {
     }
 
     private fun removeClutter(body: Element) {
-        val kept = body.select(ARTICLE_BODY).flatMapTo(mutableSetOf<Node>()) { it.parents() + it }
+        // Whatever words are on the containers of the article, they are not clutter.
+        val certain = body.select(ARTICLE_BODY) + listOfNotNull(body.select("article").singleOrNull())
+        // Not "parents() + it": an element is also the list of everything in it.
+        val kept = certain.flatMapTo(mutableSetOf<Element>()) { listOf(it) + it.parents().toList() }
         body.allElements.filter { it !== body && it !in kept && isClutter(it) }.forEach { it.remove() }
     }
 
@@ -80,7 +98,7 @@ object PageExtractor {
         val name = element.normalName()
         if (element.isNeverShown() || name in clutterTags) return true
         if (name == "article" || name == "main") return false
-        return "${element.className()} ${element.id()}".lowercase().split(wordEnd).any { it in clutterWords }
+        return "${element.className()} ${element.id()} ${element.attr("data-area")}".lowercase().split(wordEnd).any { it in clutterWords }
     }
 
     /** The element with the most text in paragraphs. Links count against it, because menus and teasers are full of them. */
@@ -123,10 +141,39 @@ object PageExtractor {
         return points
     }
 
-    /** "Read more" and the like: short, and mostly links. */
+    /** Teasers for other articles: a link around a headline or paragraph, with everything that belongs to it, like a picture beside the link. */
+    private fun removeCards(article: Element) = article.select("a:has(h1, h2, h3, h4, h5, h6, p)").filter { it.hasText() }.forEach { link ->
+        val most = link.text().length + CARD_EXTRA
+        var card = link
+        while (true) {
+            val around = card.parent() ?: break
+            if (around === article || around.normalName() == "body" || around.text().length > most) break
+            card = around
+        }
+        var left = card.parent()
+        card.remove()
+        // Boxes in which nothing or only their heading is left.
+        while (left != null && left !== article && left.isOnlyHeading()) left = left.parent().also { left.remove() }
+    }
+
+    private fun Element.isOnlyHeading() = select("img, iframe, video, audio").isEmpty() && select("h2, h3, h4, h5, h6").sumOf { it.text().length } >= text().length
+
+    /** "Read more" and the like: short, and mostly links. Together with the line that announces it. */
     private fun removeLinkLists(article: Element) = article.select("ul, ol, p").filter { it !== article }.forEach { element ->
         val length = element.text().length
-        if (length < 200 && element.select("a").sumOf { it.text().length } * 2 > length) element.remove()
+        if (length >= 200 || element.select("a").sumOf { it.text().length } * 2 <= length) return@forEach
+        element.previousElementSibling()?.takeIf { it.text().trim().endsWith(':') && it.text().length < 80 }?.remove()
+        element.remove()
+    }
+
+    private fun removePhrases(article: Element) = article.allElements.filter { it !== article && it.normalName() in pieces }.forEach { element ->
+        // Only the innermost block, so that nothing else goes with it.
+        if (element.children().none { it.isBlock && it.hasText() } && element.text().let { it.length < 400 && phrases.matches(it.trim()) }) element.remove()
+    }
+
+    /** Some pages contain a picture once for every width of the screen. */
+    private fun removeSmallerCopies(article: Element) = article.select("figure:not(:has(figure))").forEach { figure ->
+        figure.select("img[alt]").filter { it.attr("alt").isNotBlank() }.groupBy { it.attr("alt") }.values.forEach { same -> same.drop(1).forEach { it.remove() } }
     }
 
     /** Leaves out everything after the last node that still fits. */
