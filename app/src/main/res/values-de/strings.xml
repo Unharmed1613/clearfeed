@@ -71,6 +71,13 @@
     <string name="open_in_browser">Im Browser öffnen</string>
     <string name="view_in_browser">Im Browser ansehen: %s</string>
     <string name="no_text">Der Feed enthält zu diesem Beitrag keinen Text.</string>
+    <string name="full_text_loading">Der ganze Text wird geladen</string>
+    <string name="full_text_limited">Der Rest ist kostenpflichtig.</string>
+    <string name="continue_at_publisher">Weiter beim Anbieter</string>
+    <string name="full_text_offline">Keine Verbindung. Der ganze Text fehlt deshalb.</string>
+    <string name="full_text_refused">Die Website lehnt den Abruf ab. Den ganzen Text gibt es im Browser.</string>
+    <string name="full_text_consent">Die Website verlangt erst eine Zustimmung. Den ganzen Text gibt es im Browser.</string>
+    <string name="full_text_failed">Der ganze Text ließ sich nicht laden. Es gibt ihn im Browser.</string>
     <string name="no_browser">Keine App gefunden, die diese Adresse öffnen kann.</string>
     <string name="article_gone">Diesen Beitrag gibt es nicht mehr.</string>
 </resources>

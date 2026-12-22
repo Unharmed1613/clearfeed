@@ -45,7 +45,8 @@ class SourcesUiTest {
 
     @After fun close() = data.close()
 
-    private fun show() = rule.setContent { ClearfeedTheme { AppScreens(data.store, list, add, manage) } }
+    private val pages = FakePages()
+    private fun show() = rule.setContent { ClearfeedTheme { AppScreens(data.store, pages, list, add, manage) } }
     private fun waitFor(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
     private fun sources() = runBlocking { data.store.sources.first() }

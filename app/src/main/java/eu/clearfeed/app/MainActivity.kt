@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ClearfeedTheme { AppScreens(graph.store, list, add, sources) } }
+        setContent { ClearfeedTheme { AppScreens(graph.store, graph.pages, list, add, sources) } }
     }
 
     override fun onStart() {

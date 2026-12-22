@@ -28,12 +28,17 @@ import coil3.decode.DataSource
 import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import eu.clearfeed.app.R
+import eu.clearfeed.app.core.article.PageText
+import eu.clearfeed.app.net.PageProblem
+import eu.clearfeed.app.net.PageResult
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.sources.FeedFinder
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -49,6 +54,7 @@ class ArticleScreenTest {
     private val data = TestStore()
     private val refresher = FakeRefresher()
     private val web = FakeWeb()
+    private val pages = FakePages()
     private val list by lazy { ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)) }
     private val add by lazy { AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher) }
     private val manage by lazy { SourcesViewModel(data.store) }
@@ -68,7 +74,7 @@ class ArticleScreenTest {
         val context = object : ContextWrapper(activity) {
             override fun startActivity(intent: Intent) { if (browser) started += intent else throw ActivityNotFoundException() }
         }
-        CompositionLocalProvider(LocalContext provides context) { ClearfeedTheme { AppScreens(data.store, list, add, manage) } }
+        CompositionLocalProvider(LocalContext provides context) { ClearfeedTheme { AppScreens(data.store, pages, list, add, manage) } }
     }
     private fun nodes(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes()
     private fun waitFor(text: String) = rule.waitUntil(5_000) { nodes(text).isNotEmpty() }
@@ -157,7 +163,7 @@ class ArticleScreenTest {
     }
 
     @Test fun articleWithoutTextSaysSo() {
-        data.source("A", data.item("Eins"))
+        data.source("A", data.item("Eins", url = null))
         open("Eins")
         waitFor(text(R.string.no_text))
     }
@@ -260,5 +266,171 @@ class ArticleScreenTest {
         assertEquals("https://b.example/x", link.url)
         rule.runOnUiThread { link.linkInteractionListener!!.onClick(link) }
         assertEquals("https://b.example/x", started.single().dataString)
+    }
+
+    private fun full(html: String, limited: Boolean = false) = PageResult.Text(PageText(html, "https://a.example/Eins", limited))
+    private val whole = "<p>${"Wort ".repeat(400)}Ende.</p>"
+    private fun again(title: String) {
+        back()
+        waitFor(text(R.string.mark_all_read))
+        rule.onNodeWithText(title).performClick()
+    }
+
+    @Test fun feedTextIsThereWhileLoading() {
+        pages.answer = { awaitCancellation() }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        open("Eins")
+        waitFor(text(R.string.full_text_loading))
+        rule.onNodeWithText("Der Anriss.").assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.open_in_browser)).assertIsDisplayed()
+    }
+
+    @Test fun fullTextReplacesTeaserWithoutJump() {
+        val release = CompletableDeferred<Unit>()
+        pages.answer = { release.await(); full("<h2>Eins</h2><p>Der ganze Text.</p><p>Noch ein Absatz.</p>") }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>", url = "https://a.example/Eins?utm_source=rss"))
+        open("Eins")
+        waitFor(text(R.string.full_text_loading))
+        val before = top("Eins")
+        release.complete(Unit)
+        waitFor("Der ganze Text.")
+        assertEquals(before, top("Eins"))
+        assertTrue(nodes("Der Anriss.").isEmpty())
+        assertTrue(nodes(text(R.string.full_text_loading)).isEmpty())
+        assertEquals("https://a.example/Eins", pages.asked.single())
+    }
+
+    @Test fun wholeFeedTextLoadsNothing() {
+        data.source("A", data.item("Eins", html = "<p>Anfang.</p>$whole"))
+        open("Eins")
+        waitFor("Anfang.")
+        rule.waitForIdle()
+        assertTrue(pages.asked.isEmpty())
+    }
+
+    @Test fun storedPageLoadsNothing() {
+        pages.answer = { full("<p>Der ganze Text.</p>") }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        open("Eins")
+        waitFor("Der ganze Text.")
+        again("Eins")
+        waitFor("Der ganze Text.")
+        assertEquals(1, pages.asked.size)
+    }
+
+    @Test fun textThatCannotBeStoredIsShown() {
+        pages.answer = { full("<p>Der ganze Text.</p>") }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        data.db.openHelper.writableDatabase.execSQL("CREATE TRIGGER full BEFORE INSERT ON page BEGIN SELECT RAISE(FAIL, 'full'); END")
+        open("Eins")
+        waitFor("Der ganze Text.")
+    }
+
+    @Test fun eachProblemIsExplained() {
+        val texts = mapOf(
+            PageProblem.OFFLINE to R.string.full_text_offline, PageProblem.REFUSED to R.string.full_text_refused, PageProblem.CONSENT to R.string.full_text_consent,
+            PageProblem.NO_TEXT to R.string.full_text_failed, PageProblem.OTHER to R.string.full_text_failed,
+        )
+        assertEquals(PageProblem.entries.toSet(), texts.keys)
+        data.source("A", *PageProblem.entries.map { data.item("Beitrag ${it.name}", it.ordinal.toLong(), "<p>Der Anriss.</p>") }.toTypedArray())
+        pages.answer = { url -> PageResult.Failed(PageProblem.valueOf(url.substringAfter("Beitrag ").substringAfter("Beitrag%20"))) }
+        rule.setContent { Content() }
+        for ((problem, explanation) in texts) {
+            waitFor("Beitrag ${problem.name}")
+            rule.onNodeWithText("Beitrag ${problem.name}").performClick()
+            waitFor(text(explanation))
+            rule.onNodeWithText("Der Anriss.").assertIsDisplayed()
+            rule.onNodeWithText(text(R.string.open_in_browser)).assertIsDisplayed()
+            back()
+            waitFor(text(R.string.mark_all_read))
+        }
+    }
+
+    @Test fun problemReplacesNoText() {
+        data.source("A", data.item("Eins"))
+        open("Eins")
+        waitFor(text(R.string.full_text_failed))
+        assertTrue(nodes(text(R.string.no_text)).isEmpty())
+    }
+
+    @Test fun failedLoadIsTriedAgainOnNextOpening() {
+        pages.answer = { PageResult.Failed(PageProblem.OFFLINE) }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        open("Eins")
+        waitFor(text(R.string.full_text_offline))
+        pages.answer = { full("<p>Der ganze Text.</p>") }
+        again("Eins")
+        waitFor("Der ganze Text.")
+        assertEquals(2, pages.asked.size)
+    }
+
+    @Test fun paidArticleContinuesAtPublisher() {
+        pages.answer = { full("<p>Der freie Teil.</p>", limited = true) }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        open("Eins")
+        repeat(2) {
+            waitFor("Der freie Teil.")
+            rule.onNodeWithText(text(R.string.full_text_limited)).assertIsDisplayed()
+            assertTrue(nodes(text(R.string.open_in_browser)).isEmpty())
+            if (it == 0) again("Eins") // also from the store
+        }
+        rule.onNodeWithText(text(R.string.continue_at_publisher)).performClick()
+        assertEquals("https://a.example/Eins", started.single().dataString)
+    }
+
+    @Test fun rotationDoesNotLoadTwice() {
+        val release = CompletableDeferred<Unit>()
+        pages.answer = { release.await(); full("<p>Der ganze Text.</p>") }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent { Content() }
+        waitFor("Eins")
+        rule.onNodeWithText("Eins").performClick()
+        waitFor(text(R.string.full_text_loading))
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor(text(R.string.full_text_loading))
+        release.complete(Unit)
+        waitFor("Der ganze Text.")
+        assertEquals(1, pages.asked.size)
+    }
+
+    @Test fun leavingCancelsTheRequest() {
+        val cancelled = CompletableDeferred<Unit>()
+        pages.answer = { try { awaitCancellation() } finally { cancelled.complete(Unit) } }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        open("Eins")
+        waitFor(text(R.string.full_text_loading))
+        back()
+        waitFor(text(R.string.mark_all_read))
+        rule.waitUntil(5_000) { cancelled.isCompleted }
+    }
+
+    @Test fun openingAgainShowsChangedText() {
+        val id = data.source("A", data.item("Eins", html = "<p>Alte Fassung.</p>"))
+        open("Eins")
+        waitFor("Alte Fassung.")
+        back()
+        waitFor(text(R.string.mark_all_read))
+        data.arrive(id, data.item("Eins", html = "<p>Neue Fassung.</p>"))
+        rule.onNodeWithText("Eins").performClick()
+        waitFor("Neue Fassung.")
+    }
+
+    @Test fun openingStillDoesNotMarkRead() {
+        pages.answer = { full("<p>Der ganze Text.</p>") }
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>"))
+        open("Eins")
+        waitFor("Der ganze Text.")
+        rule.waitForIdle()
+        assertEquals(listOf("Eins"), unread())
+    }
+
+    @Test fun noUrlLoadsNothing() {
+        data.source("A", data.item("Eins", html = "<p>Der Anriss.</p>", url = null))
+        open("Eins")
+        waitFor("Der Anriss.")
+        rule.waitForIdle()
+        assertTrue(pages.asked.isEmpty())
+        assertTrue(nodes(text(R.string.full_text_failed)).isEmpty())
     }
 }

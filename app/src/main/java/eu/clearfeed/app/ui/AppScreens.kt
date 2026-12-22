@@ -15,8 +15,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import eu.clearfeed.app.data.FeedStore
+import eu.clearfeed.app.net.PageSource
 import eu.clearfeed.app.ui.article.ArticleScreen
 import eu.clearfeed.app.ui.list.ListRoute
 import eu.clearfeed.app.ui.list.ListViewModel
@@ -30,13 +36,20 @@ private const val SOURCES = "sources"
 private const val ADD = "add"
 private const val ARTICLE = "article:"
 
+/** Keeps an opened article while the phone turns, but not longer than it is open: closing it ends its request. */
+private class OpenedArticle : ViewModel(), ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+    override fun onCleared() = viewModelStore.clear()
+}
+
 /** All screens and the way between them. Without any source, choosing one is the first screen. */
 @Composable
-fun AppScreens(store: FeedStore, list: ListViewModel, add: AddSourceViewModel, manage: SourcesViewModel) {
+fun AppScreens(store: FeedStore, pages: PageSource, list: ListViewModel, add: AddSourceViewModel, manage: SourcesViewModel) {
     val sources by manage.sources.collectAsStateWithLifecycle()
     var stack by rememberSaveable { mutableStateOf(listOf(LIST)) }
     var choosingFirst by rememberSaveable { mutableStateOf(false) }
     val states = rememberSaveableStateHolder()
+    val opened = viewModel { OpenedArticle() }
 
     // Nothing is known until the database has answered.
     val known = sources ?: return
@@ -51,6 +64,7 @@ fun AppScreens(store: FeedStore, list: ListViewModel, add: AddSourceViewModel, m
         stack = stack.dropLast(1)
         states.removeState(closed)
         if (closed == ADD) add.onClosed()
+        if (closed.startsWith(ARTICLE)) opened.viewModelStore.clear()
     }
     BackHandler(enabled = !atStart) { close(stack.last()) }
 
@@ -62,7 +76,9 @@ fun AppScreens(store: FeedStore, list: ListViewModel, add: AddSourceViewModel, m
                     screen == SOURCES -> SourcesScreen(manage, add = { open(ADD) }, back = { close(SOURCES) })
                     screen == ADD && atStart -> AddSourceScreen(add, back = null, done = { choosingFirst = false; states.removeState(ADD); add.onClosed() })
                     screen == ADD -> AddSourceScreen(add, back = { close(ADD) }, done = { close(ADD) })
-                    else -> ArticleScreen(store, id = screen.removePrefix(ARTICLE).toLong(), back = { close(screen) })
+                    else -> CompositionLocalProvider(LocalViewModelStoreOwner provides opened) {
+                        ArticleScreen(store, pages, id = screen.removePrefix(ARTICLE).toLong(), back = { close(screen) })
+                    }
                 }
             }
         }

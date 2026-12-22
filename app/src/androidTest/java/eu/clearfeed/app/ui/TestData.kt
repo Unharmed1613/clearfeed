@@ -6,11 +6,15 @@ import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import eu.clearfeed.app.data.FeedDb
 import eu.clearfeed.app.data.FeedStore
+import eu.clearfeed.app.net.PageProblem
+import eu.clearfeed.app.net.PageResult
+import eu.clearfeed.app.net.PageSource
 import eu.clearfeed.app.net.RefreshResult
 import eu.clearfeed.app.net.Refresher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 
 val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -35,4 +39,10 @@ class FakeRefresher(var result: RefreshResult = RefreshResult(1, 0)) : Refresher
     val single = mutableListOf<Long>()
     override suspend fun refreshAll(): RefreshResult { refreshes++; return result }
     override suspend fun refresh(sourceId: Long) { single += sourceId }
+}
+
+/** Finds nothing unless told otherwise; remembers what it was asked for. */
+class FakePages(@Volatile var answer: suspend (String) -> PageResult = { PageResult.Failed(PageProblem.NO_TEXT) }) : PageSource {
+    val asked = CopyOnWriteArrayList<String>()
+    override suspend fun load(url: String, feedHtml: String): PageResult { asked += url; return answer(url) }
 }

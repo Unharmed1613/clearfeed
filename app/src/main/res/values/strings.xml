@@ -75,6 +75,13 @@
     <string name="open_in_browser">Open in browser</string>
     <string name="view_in_browser">View in browser: %s</string>
     <string name="no_text">The feed contains no text for this article.</string>
+    <string name="full_text_loading">Loading the full text</string>
+    <string name="full_text_limited">The rest is paid content.</string>
+    <string name="continue_at_publisher">Continue at the publisher</string>
+    <string name="full_text_offline">No connection, so the full text is missing.</string>
+    <string name="full_text_refused">The website refuses the request. The full text is available in the browser.</string>
+    <string name="full_text_consent">The website asks for consent first. The full text is available in the browser.</string>
+    <string name="full_text_failed">The full text could not be loaded. It is available in the browser.</string>
     <string name="no_browser">No app found that can open this address.</string>
     <string name="article_gone">This article is no longer available.</string>
 </resources>
