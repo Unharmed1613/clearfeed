@@ -85,4 +85,19 @@
     <string name="full_text_failed">Der ganze Text ließ sich nicht laden. Es gibt ihn im Browser.</string>
     <string name="no_browser">Keine App gefunden, die diese Adresse öffnen kann.</string>
     <string name="article_gone">Diesen Beitrag gibt es nicht mehr.</string>
+
+    <string name="settings">Einstellungen</string>
+    <string name="appearance">Aussehen</string>
+    <string name="theme_system">Wie das Handy</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="text_size">Schriftgröße</string>
+    <string name="text_size_in_articles">Schriftgröße im Beitrag</string>
+    <string name="text_sample">So groß ist der Text in den Beiträgen.</string>
+    <string name="smaller">Kleiner</string>
+    <string name="larger">Größer</string>
+    <string name="articles">Beiträge</string>
+    <string name="hide_ads">Anzeigen ausblenden</string>
+    <string name="hide_ads_note">Beiträge, deren Überschrift mit „Anzeige:“ beginnt</string>
+    <string name="keep_note">Ungelesene Beiträge verschwinden 30 Tage nach dem Laden, gelesene 30 Tage nach dem Lesen.</string>
 </resources>

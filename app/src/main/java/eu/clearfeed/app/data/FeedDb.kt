@@ -34,15 +34,15 @@ interface FeedDao {
 
     @Query(
         """SELECT a.id, a.sourceId, s.name AS sourceName, s.colorIndex, a.title, a.sortAt
-        FROM article a JOIN source s ON s.id = a.sourceId WHERE a.readAt IS NULL ORDER BY a.sortAt DESC, a.id DESC""",
+        FROM article a JOIN source s ON s.id = a.sourceId WHERE a.readAt IS NULL AND NOT (:hideAds AND a.title LIKE 'Anzeige:%') ORDER BY a.sortAt DESC, a.id DESC""",
     )
-    fun unread(): Flow<List<ListItem>>
+    fun unread(hideAds: Boolean): Flow<List<ListItem>>
 
     @Query(
         """SELECT a.id, a.sourceId, s.name AS sourceName, s.colorIndex, a.title, a.sortAt, a.readAt
-        FROM article a JOIN source s ON s.id = a.sourceId WHERE a.readAt IS NOT NULL ORDER BY a.readAt DESC, a.sortAt DESC, a.id DESC""",
+        FROM article a JOIN source s ON s.id = a.sourceId WHERE a.readAt IS NOT NULL AND NOT (:hideAds AND a.title LIKE 'Anzeige:%') ORDER BY a.readAt DESC, a.sortAt DESC, a.id DESC""",
     )
-    fun read(): Flow<List<ReadItem>>
+    fun read(hideAds: Boolean): Flow<List<ReadItem>>
 
     @Query(
         """SELECT a.id, s.name AS sourceName, a.title, a.url, a.sortAt, a.html, a.readAt
@@ -64,7 +64,8 @@ interface FeedDao {
 
     @Query("SELECT MAX(readAt) FROM article") suspend fun lastBatch(): Long?
     @Query("UPDATE article SET readAt = :batch WHERE id = :id AND readAt IS NULL") suspend fun markRead(id: Long, batch: Long)
-    @Query("UPDATE article SET readAt = :batch WHERE id <= :upToId AND readAt IS NULL") suspend fun markAllRead(upToId: Long, batch: Long)
+    @Query("UPDATE article SET readAt = :batch WHERE readAt IS NULL AND (id <= :upToId OR (:ads AND title LIKE 'Anzeige:%'))")
+    suspend fun markAllRead(upToId: Long, ads: Boolean, batch: Long)
     @Query("UPDATE article SET readAt = NULL WHERE readAt = :batch") suspend fun undo(batch: Long)
     @Query("UPDATE article SET readAt = NULL, loadedAt = :at WHERE id = :id AND readAt IS NOT NULL") suspend fun markUnread(id: Long, at: Long)
     @Query("DELETE FROM article WHERE COALESCE(readAt, loadedAt) < :before") suspend fun cleanUp(before: Long)

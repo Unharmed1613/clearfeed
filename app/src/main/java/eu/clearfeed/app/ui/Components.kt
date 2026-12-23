@@ -2,7 +2,6 @@ package eu.clearfeed.app.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import eu.clearfeed.app.ui.theme.Display
+import eu.clearfeed.app.ui.theme.LocalDarkTheme
 import eu.clearfeed.app.ui.theme.sourceColor
 
 /** The width beyond which lines get too long to read. */
@@ -28,7 +28,7 @@ val SectionTitle = TextStyle(fontFamily = Display, fontSize = 20.sp, lineHeight 
 
 @Composable
 fun SourceSquare(colorIndex: Int, modifier: Modifier = Modifier) =
-    Box(modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(sourceColor(colorIndex, isSystemInDarkTheme())))
+    Box(modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(sourceColor(colorIndex, LocalDarkTheme.current)))
 
 @Composable
 fun IconAction(@DrawableRes icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =

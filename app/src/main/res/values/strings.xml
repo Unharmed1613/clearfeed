@@ -89,4 +89,19 @@
     <string name="full_text_failed">The full text could not be loaded. It is available in the browser.</string>
     <string name="no_browser">No app found that can open this address.</string>
     <string name="article_gone">This article is no longer available.</string>
+
+    <string name="settings">Settings</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme_system">Same as phone</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_in_articles">Text size in articles</string>
+    <string name="text_sample">This is how large the text in articles is.</string>
+    <string name="smaller">Smaller</string>
+    <string name="larger">Larger</string>
+    <string name="articles">Articles</string>
+    <string name="hide_ads">Hide ads</string>
+    <string name="hide_ads_note">Articles whose headline starts with “Anzeige:”</string>
+    <string name="keep_note">Unread articles disappear 30 days after loading, read ones 30 days after reading.</string>
 </resources>

@@ -85,6 +85,7 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    implementation(libs.datastore.preferences)
     implementation(libs.okhttp)
     implementation(libs.jsoup)
     implementation(libs.coil.compose)

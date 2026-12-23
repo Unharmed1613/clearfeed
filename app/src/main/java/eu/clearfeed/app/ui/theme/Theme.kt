@@ -6,6 +6,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -93,6 +95,10 @@ private val InterTypography = Typography().run {
     )
 }
 
+/** What the app shows, which need not be what the phone shows. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
 @Composable
-fun ClearfeedTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, typography = InterTypography, content = content)
+fun ClearfeedTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) = CompositionLocalProvider(LocalDarkTheme provides dark) {
+    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = InterTypography, content = content)
+}

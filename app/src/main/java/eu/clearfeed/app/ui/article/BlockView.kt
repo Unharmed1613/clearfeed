@@ -3,7 +3,6 @@ package eu.clearfeed.app.ui.article
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -56,17 +55,18 @@ import eu.clearfeed.app.core.article.Block
 import eu.clearfeed.app.core.article.RichText
 import eu.clearfeed.app.core.article.Span
 import eu.clearfeed.app.ui.SectionTitle
+import eu.clearfeed.app.ui.theme.LocalDarkTheme
 import eu.clearfeed.app.ui.theme.Plain
 
 val ArticleEdge = 26.dp
-private val Body = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 1.65.em)
+internal val Body = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 1.65.em)
 
 /** Smaller pictures are icons and keep their size. */
 private const val ICON_PX = 300
 
 @Composable
 fun BlockView(block: Block, open: (String) -> Unit) {
-    val ink = if (isSystemInDarkTheme()) Color.White else Color(0xFF24445C)
+    val ink = if (LocalDarkTheme.current) Color.White else Color(0xFF24445C)
     val edge = Modifier.padding(horizontal = ArticleEdge)
     when (block) {
         is Block.Heading -> Text(block.text.annotated(open), edge.padding(top = 26.dp).semantics { heading() }, style = SectionTitle)

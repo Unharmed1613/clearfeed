@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import eu.clearfeed.app.core.article.PageText
 import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -25,7 +26,8 @@ private const val DAY = 24 * HOUR
 class FeedStoreTest {
     private var now = Instant.parse("2026-12-19T20:00:00Z").toEpochMilli()
     private val db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, FeedDb::class.java).build()
-    private val store = FeedStore(db) { now }
+    private val hideAds = MutableStateFlow(false)
+    private val store = FeedStore(db, { now }, hideAds)
 
     @After fun close() = db.close()
 
@@ -334,5 +336,45 @@ class FeedStoreTest {
         store.applyFeed(source, feed(*items), null, null)
         assertEquals(listOf("a", "b"), titles())
         assertEquals(emptyList<String>(), readTitles())
+    }
+
+    private suspend fun withAds() = add(
+        items = arrayOf(item("ANZEIGE: Y", 1), item("Anzeigenmarkt wächst", 2), item("Anzeige: X", 3), item("Neue Anzeige: Z", 4)),
+    ).also { hideAds.value = true }
+
+    @Test fun adsAreHidden() = runTest {
+        withAds()
+        assertEquals(listOf("Anzeigenmarkt wächst", "Neue Anzeige: Z"), titles())
+    }
+
+    @Test fun switchingOffShowsThem() = runTest {
+        withAds()
+        hideAds.value = false
+        assertEquals(4, titles().size)
+    }
+
+    /** Also the ad that came last and has a higher number than everything on screen. */
+    @Test fun allReadIncludesHiddenAds() = runTest {
+        withAds()
+        val batch = store.markAllRead(store.unread.first().maxOf { it.id })
+        hideAds.value = false
+        assertEquals(emptyList<String>(), titles())
+        store.undo(batch)
+        assertEquals(4, titles().size)
+    }
+
+    @Test fun shownAdsWaitLikeOtherArticles() = runTest {
+        withAds()
+        hideAds.value = false
+        store.markAllRead(id("Anzeigenmarkt wächst"))
+        assertEquals(listOf("ANZEIGE: Y"), titles())
+    }
+
+    @Test fun adsAreHiddenInReadToo() = runTest {
+        withAds()
+        store.markAllRead(Long.MAX_VALUE)
+        assertEquals(listOf("Anzeigenmarkt wächst", "Neue Anzeige: Z"), readTitles())
+        hideAds.value = false
+        assertEquals(4, readTitles().size)
     }
 }

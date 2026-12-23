@@ -1,6 +1,7 @@
 package eu.clearfeed.app
 
 import android.os.Bundle
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,9 +12,10 @@ import eu.clearfeed.app.ui.AppScreens
 import eu.clearfeed.app.ui.Models
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadViewModel
+import eu.clearfeed.app.ui.settings.ChosenTheme
+import eu.clearfeed.app.ui.settings.SettingsViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
-import eu.clearfeed.app.ui.theme.ClearfeedTheme
 
 class MainActivity : ComponentActivity() {
     private val factory by lazy {
@@ -22,17 +24,29 @@ class MainActivity : ComponentActivity() {
             initializer { AddSourceViewModel(graph.store, graph.finder, graph.loader) }
             initializer { SourcesViewModel(graph.store) }
             initializer { ReadViewModel(graph.store) }
+            initializer { SettingsViewModel(graph.settings) }
         }
     }
     private val list: ListViewModel by viewModels { factory }
     private val add: AddSourceViewModel by viewModels { factory }
     private val sources: SourcesViewModel by viewModels { factory }
     private val read: ReadViewModel by viewModels { factory }
+    private val settings: SettingsViewModel by viewModels { factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ClearfeedTheme { AppScreens(graph.store, graph.pages, Models(list, add, sources, read)) } }
+        setContent { ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings)) } }
+        // The first picture already has the chosen colours; until then the start screen stays.
+        window.decorView.viewTreeObserver.let { observer ->
+            observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (settings.values.value == null) return false
+                    window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
+                    return true
+                }
+            })
+        }
     }
 
     override fun onStart() {

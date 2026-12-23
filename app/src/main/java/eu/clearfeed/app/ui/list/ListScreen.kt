@@ -68,14 +68,14 @@ import kotlin.math.sign
 import kotlinx.coroutines.launch
 
 @Composable
-fun ListRoute(model: ListViewModel, openArticle: (Long) -> Unit, openSources: () -> Unit, openRead: () -> Unit) {
+fun ListRoute(model: ListViewModel, openArticle: (Long) -> Unit, openSources: () -> Unit, openRead: () -> Unit, openSettings: () -> Unit) {
     val ui by model.ui.collectAsStateWithLifecycle()
-    ui?.let { ListScreen(it, model, openArticle, openSources, openRead) }
+    ui?.let { ListScreen(it, model, openArticle, openSources, openRead, openSettings) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> Unit, openSources: () -> Unit, openRead: () -> Unit) {
+private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> Unit, openSources: () -> Unit, openRead: () -> Unit, openSettings: () -> Unit) {
     val context = LocalContext.current
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -96,7 +96,7 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
                 contentPadding = PaddingValues(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding() + 128.dp),
             ) {
                 // Always the first row, so that articles arriving at the top push in below it and stay visible.
-                item("header") { Header(ui, model::onPull, openSources, openRead) }
+                item("header") { Header(ui, model::onPull, openSources, openRead, openSettings) }
                 items(ui.rows, key = { if (it is Row.Item) it.item.id else (it as Row.Day).label.toString() }, contentType = { it::class }) { row ->
                     when (row) {
                         is Row.Day -> DayHeading(row.label, Modifier.animateItem(placementSpec = CloseUp))
@@ -134,7 +134,7 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
 private val LazyListState.atTop get() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0
 
 @Composable
-private fun Header(ui: ListUi, refresh: () -> Unit, openSources: () -> Unit, openRead: () -> Unit) {
+private fun Header(ui: ListUi, refresh: () -> Unit, openSources: () -> Unit, openRead: () -> Unit, openSettings: () -> Unit) {
     val context = LocalContext.current
     val refreshLabel = stringResource(R.string.refresh)
     var menu by remember { mutableStateOf(false) }
@@ -149,6 +149,7 @@ private fun Header(ui: ListUi, refresh: () -> Unit, openSources: () -> Unit, ope
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text(stringResource(R.string.sources)) }, { menu = false; openSources() })
                     DropdownMenuItem({ Text(stringResource(R.string.read)) }, { menu = false; openRead() })
+                    DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { menu = false; openSettings() })
                 }
             }
         }

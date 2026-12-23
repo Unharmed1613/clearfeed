@@ -1,0 +1,186 @@
+package eu.clearfeed.app.ui
+
+import android.view.Window
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.core.view.WindowCompat
+import eu.clearfeed.app.R
+import eu.clearfeed.app.data.TextSize
+import eu.clearfeed.app.data.ThemeChoice
+import eu.clearfeed.app.ui.settings.ChosenTheme
+import eu.clearfeed.app.ui.theme.sourceColor
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+private val Night = Color(0xFF00070D)
+
+class SettingsScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val data = TestStore()
+    private val screens = TestScreens(data)
+    private val body = "Der Text."
+
+    @After fun close() = data.close()
+
+    private fun nodes(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes()
+    private fun waitFor(text: String) = rule.waitUntil(5_000) { nodes(text).isNotEmpty() }
+    private fun values() = runBlocking { screens.settings.values.first() }
+    private fun more() = rule.onNode(hasContentDescription(text(R.string.more_options))).performClick()
+    private fun openSettings() {
+        waitFor(text(R.string.today))
+        more()
+        rule.onNodeWithText(text(R.string.settings)).performClick()
+        waitFor(text(R.string.appearance))
+    }
+    private fun openArticle() {
+        waitFor("Eins")
+        rule.onNodeWithText("Eins").performClick()
+        waitFor(body)
+    }
+    private fun layout(text: String): TextLayoutResult = mutableListOf<TextLayoutResult>().also { found ->
+        val get = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+        rule.runOnUiThread { get.action!!(found) }
+    }.single()
+    private fun size(text: String) = layout(text).layoutInput.let { with(it.density) { it.style.fontSize.toPx() } }
+
+    @Test fun themeIsIndependentOfThePhone() {
+        data.source("A", data.item("Eins", 1))
+        var surface = Color.Unspecified
+        lateinit var window: Window
+        rule.setContent {
+            ChosenTheme(screens.models.settings) {
+                surface = MaterialTheme.colorScheme.surface
+                SourceSquare(0, Modifier.testTag("square"))
+                window = LocalActivity.current!!.window
+            }
+        }
+        for (dark in listOf(true, false)) {
+            runBlocking { screens.settings.setTheme(if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT) }
+            rule.waitUntil(5_000) { surface == if (dark) Night else Color.White }
+            rule.waitForIdle()
+            val square = rule.onNodeWithTag("square").captureToImage().toPixelMap()
+            assertEquals(sourceColor(0, dark), square[square.width / 2, square.height / 2])
+            rule.waitUntil(5_000) { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars == !dark }
+        }
+    }
+
+    @Test fun themeChangesAtOnceAndStaysOnScreen() {
+        data.source("A", data.item("Eins", 1))
+        var surface = Color.Unspecified
+        rule.setContent { ChosenTheme(screens.models.settings) { surface = MaterialTheme.colorScheme.surface; screens.Content() } }
+        openSettings()
+        rule.onNodeWithText(text(R.string.theme_dark)).performClick()
+        rule.waitUntil(5_000) { surface == Night }
+        rule.onNodeWithText(text(R.string.theme_dark)).assertIsSelected()
+        rule.onNodeWithText(text(R.string.theme_light)).performClick()
+        rule.waitUntil(5_000) { surface == Color.White }
+        waitFor(text(R.string.appearance))
+        assertEquals(ThemeChoice.LIGHT, values().theme)
+    }
+
+    @Test fun textSizeChangesArticleOnly() {
+        data.source("A", data.item("Eins", 1, "<p>$body</p>"))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openArticle()
+        val text = size(body)
+        val headline = size("Eins")
+        val button = size(text(R.string.open_in_browser))
+        rule.onNode(hasContentDescription(text(R.string.text_size))).performClick()
+        rule.onNodeWithText(text(R.string.larger)).performClick()
+        rule.waitUntil(5_000) { size(body) > text }
+        assertEquals(1.15f, size(body) / text, 0.01f)
+        assertEquals(1.15f, size("Eins") / headline, 0.01f)
+        assertEquals(button, size(text(R.string.open_in_browser)))
+        assertEquals(TextSize.LARGE, values().textSize)
+    }
+
+    @Test fun aaMenuStaysOpenAndStopsAtBothEnds() {
+        data.source("A", data.item("Eins", 1, "<p>$body</p>"))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openArticle()
+        rule.onNode(hasContentDescription(text(R.string.text_size))).performClick()
+        val smaller = rule.onNodeWithText(text(R.string.smaller))
+        val larger = rule.onNodeWithText(text(R.string.larger))
+        for (size in listOf(TextSize.LARGE, TextSize.LARGER, TextSize.LARGEST)) {
+            larger.assertIsEnabled().performClick()
+            rule.waitUntil(5_000) { values().textSize == size }
+            rule.waitForIdle()
+        }
+        larger.assertIsNotEnabled()
+        for (size in listOf(TextSize.LARGER, TextSize.LARGE, TextSize.NORMAL, TextSize.SMALL)) {
+            smaller.assertIsEnabled().performClick()
+            rule.waitUntil(5_000) { values().textSize == size }
+            rule.waitForIdle()
+        }
+        smaller.assertIsNotEnabled()
+    }
+
+    @Test fun largestTextWithPhoneAt200Percent() {
+        val long = "Donaudampfschifffahrtsgesellschaft und noch viel mehr Text für mehrere Zeilen."
+        data.source("A", data.item("Eins", 1, "<p>$long</p><ul><li>Punkt</li></ul><p>Schluss.</p>"))
+        runBlocking { screens.settings.setTextSize(TextSize.LARGEST) }
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { ChosenTheme(screens.models.settings) { screens.Content() } }
+        }
+        waitFor("Eins")
+        rule.onNodeWithText("Eins").performClick()
+        waitFor(long)
+        for (part in listOf(long, "Punkt", "Schluss.")) {
+            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(part))
+            assertFalse(part, layout(part).hasVisualOverflow)
+        }
+        assertEquals(16f * 2 * 1.5f, layout("Schluss.").layoutInput.let { with(it.density) { it.style.fontSize.toPx() / density } }, 0.1f)
+    }
+
+    @Test fun adsCanBeShown() {
+        data.source("A", data.item("Eins", 1), data.item("Anzeige: Schuhe", 2))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openSettings()
+        rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).assertIsOn().performClick()
+        rule.waitUntil(5_000) { !values().hideAds }
+        rule.waitForIdle()
+        rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).assertIsOff()
+    }
+
+    @Test fun fullStorageIsExplained() {
+        data.source("A", data.item("Eins", 1))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openSettings()
+        screens.preferences.full = true
+        rule.onNodeWithText(text(R.string.theme_dark)).performClick()
+        waitFor(text(R.string.storage_full))
+        assertEquals(ThemeChoice.SYSTEM, values().theme)
+        assertTrue(nodes(text(R.string.appearance)).isNotEmpty())
+    }
+}

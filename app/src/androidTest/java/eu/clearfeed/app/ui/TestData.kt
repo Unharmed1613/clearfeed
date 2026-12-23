@@ -1,12 +1,16 @@
 package eu.clearfeed.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import eu.clearfeed.app.data.FeedDb
 import eu.clearfeed.app.data.FeedStore
+import eu.clearfeed.app.data.Settings
 import eu.clearfeed.app.net.PageProblem
 import eu.clearfeed.app.net.PageResult
 import eu.clearfeed.app.net.PageSource
@@ -16,8 +20,10 @@ import eu.clearfeed.app.net.Refresher
 import eu.clearfeed.app.sources.FeedFinder
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadViewModel
+import eu.clearfeed.app.ui.settings.SettingsViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
+import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,13 +62,26 @@ class FakePages(@Volatile var answer: suspend (String) -> PageResult = { PageRes
 
 /** All screens on top of [data], with nothing real behind them. */
 class TestScreens(private val data: TestStore, val refresher: FakeRefresher = FakeRefresher(), val pages: FakePages = FakePages(), web: FakeWeb = FakeWeb()) {
+    val preferences = MemoryPreferences()
+    val settings = Settings(preferences)
     val models by lazy {
         Models(
             list = ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)),
             add = AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher),
             sources = SourcesViewModel(data.store),
             read = ReadViewModel(data.store),
+            settings = SettingsViewModel(settings),
         )
     }
     @Composable fun Content() = AppScreens(data.store, pages, models)
+}
+
+/** Settings that are gone after the test. */
+class MemoryPreferences : DataStore<Preferences> {
+    @Volatile var full = false
+    override val data = MutableStateFlow(emptyPreferences())
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+        if (full) throw IOException("No space left on device")
+        return transform(data.value).also { data.value = it }
+    }
 }

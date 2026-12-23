@@ -30,7 +30,7 @@ class MigrationTest {
 
         val db = Room.databaseBuilder(instrumentation.targetContext, FeedDb::class.java, NAME).build()
         try {
-            val store = FeedStore(db) { 100L }
+            val store = FeedStore(db, { 100L })
             assertEquals("A" to LoadError.OFFLINE, store.sources.first().single().let { it.name to it.lastError })
             assertEquals(listOf("Ungelesen"), store.unread.first().map { it.title })
             assertEquals(77L, store.article(2)!!.readAt)

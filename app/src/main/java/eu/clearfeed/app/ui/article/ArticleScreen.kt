@@ -45,18 +45,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import eu.clearfeed.app.R
 import eu.clearfeed.app.data.FeedStore
+import eu.clearfeed.app.data.TextSize
 import eu.clearfeed.app.net.PageProblem
 import eu.clearfeed.app.net.PageSource
 import eu.clearfeed.app.ui.IconAction
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.moment
+import eu.clearfeed.app.ui.settings.TextScale
+import eu.clearfeed.app.ui.settings.TextSizeMenu
 import eu.clearfeed.app.ui.theme.Display
 import kotlinx.coroutines.launch
 
 private val Headline = TextStyle(fontFamily = Display, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em)
 
 @Composable
-fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, back: () -> Unit) {
+fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, textSize: TextSize, changeTextSize: (TextSize) -> Unit, back: () -> Unit) {
     val model = viewModel(key = "article:$id") { ArticleViewModel(store, pages, id) }
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -79,6 +82,7 @@ fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, back: () -> Uni
         Page(
             title = null, back = back,
             actions = {
+                if (article != null) TextSizeMenu(textSize, changeTextSize)
                 if (article != null && url != null) IconAction(R.drawable.ic_share, stringResource(R.string.share)) { start(share(article.title, url)) }
                 if (article != null) MarkReadMenu(marked ?: article.read) {
                     val wanted = !(marked ?: article.read)
@@ -91,15 +95,17 @@ fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, back: () -> Uni
         ) {
             if (state == ArticleState.Gone) item { Text(stringResource(R.string.article_gone), Modifier.padding(horizontal = ArticleEdge, vertical = 16.dp)) }
             if (article == null) return@Page
-            item("head") { Head(context, article) }
-            itemsIndexed(article.blocks) { _, block -> BlockView(block, ::browse) }
+            item("head") { TextScale(textSize) { Head(context, article) } }
+            itemsIndexed(article.blocks) { _, block -> TextScale(textSize) { BlockView(block, ::browse) } }
             val note = article.fullText.text ?: if (article.blocks.isEmpty()) R.string.no_text else null
             if (note != null) {
                 item("note") {
-                    Text(
-                        stringResource(note), Modifier.padding(horizontal = ArticleEdge, vertical = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp,
-                    )
+                    TextScale(textSize) {
+                        Text(
+                            stringResource(note), Modifier.padding(horizontal = ArticleEdge, vertical = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp,
+                        )
+                    }
                 }
             }
         }

@@ -28,6 +28,8 @@ import eu.clearfeed.app.ui.list.ListRoute
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadScreen
 import eu.clearfeed.app.ui.read.ReadViewModel
+import eu.clearfeed.app.ui.settings.SettingsScreen
+import eu.clearfeed.app.ui.settings.SettingsViewModel
 import eu.clearfeed.app.ui.sources.AddSourceScreen
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesScreen
@@ -36,6 +38,7 @@ import eu.clearfeed.app.ui.sources.SourcesViewModel
 private const val LIST = "list"
 private const val SOURCES = "sources"
 private const val READ = "read"
+private const val SETTINGS = "settings"
 private const val ADD = "add"
 private const val ARTICLE = "article:"
 
@@ -46,7 +49,7 @@ private class OpenedArticle : ViewModel(), ViewModelStoreOwner {
 }
 
 /** What the screens show and do, apart from the opened article. */
-class Models(val list: ListViewModel, val add: AddSourceViewModel, val sources: SourcesViewModel, val read: ReadViewModel)
+class Models(val list: ListViewModel, val add: AddSourceViewModel, val sources: SourcesViewModel, val read: ReadViewModel, val settings: SettingsViewModel)
 
 /** All screens and the way between them. Without any source, choosing one is the first screen. */
 @Composable
@@ -59,6 +62,7 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
 
     // Nothing is known until the database has answered.
     val known = sources ?: return
+    val chosen = models.settings.values.collectAsStateWithLifecycle().value ?: return
     val atStart = stack.size == 1
     LaunchedEffect(atStart, known.isEmpty()) { if (atStart && known.isEmpty()) choosingFirst = true }
     val screen = if (atStart && (choosingFirst || known.isEmpty())) ADD else stack.last()
@@ -71,6 +75,7 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
         stack = stack.dropLast(1)
         states.removeState(closed)
         if (closed == ADD) models.add.onClosed()
+        if (closed == SETTINGS) models.settings.onClosed()
         if (closed.startsWith(ARTICLE)) opened.viewModelStore.clear()
     }
     BackHandler(enabled = !atStart) { close(stack.last()) }
@@ -81,13 +86,17 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
                 when {
                     screen == LIST -> ListRoute(
                         models.list, openArticle = { open(LIST, ARTICLE + it) }, openSources = { open(LIST, SOURCES) }, openRead = { open(LIST, READ) },
+                        openSettings = { open(LIST, SETTINGS) },
                     )
                     screen == READ -> ReadScreen(models.read, openArticle = { open(READ, ARTICLE + it) }, back = { close(READ) })
                     screen == SOURCES -> SourcesScreen(models.sources, add = { open(SOURCES, ADD) }, back = { close(SOURCES) })
+                    screen == SETTINGS -> SettingsScreen(models.settings, back = { close(SETTINGS) })
                     screen == ADD && atStart -> AddSourceScreen(models.add, back = null, done = { choosingFirst = false; states.removeState(ADD); models.add.onClosed() })
                     screen == ADD -> AddSourceScreen(models.add, back = { close(ADD) }, done = { close(ADD) })
                     else -> CompositionLocalProvider(LocalViewModelStoreOwner provides opened) {
-                        ArticleScreen(store, pages, id = screen.removePrefix(ARTICLE).toLong(), back = { close(screen) })
+                        ArticleScreen(
+                            store, pages, id = screen.removePrefix(ARTICLE).toLong(), chosen.textSize, models.settings::onTextSize, back = { close(screen) },
+                        )
                     }
                 }
             }

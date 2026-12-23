@@ -6,12 +6,18 @@ import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import eu.clearfeed.app.net.LoadTarget
 import eu.clearfeed.app.ui.theme.SOURCE_COLOR_COUNT
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 
-/** Sources and articles, with every rule about what is new, known and read. */
-class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarget {
+/** Sources and articles, with every rule about what is new, known and read. While [hideAds], ads are stored but not shown. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class FeedStore(private val db: FeedDb, private val now: () -> Long, hideAds: Flow<Boolean> = flowOf(false)) : LoadTarget {
     private val dao = db.dao()
+    private val hideAds = hideAds.distinctUntilChanged()
 
     /** The last batch number given out, see [nextBatch]. Only touched inside transactions, which run one at a time. */
     private var lastBatch = 0L
@@ -19,10 +25,10 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarge
     val sources: Flow<List<Source>> = dao.sources().distinctUntilChanged()
 
     /** Newest first. */
-    val unread: Flow<List<ListItem>> = dao.unread().distinctUntilChanged()
+    val unread: Flow<List<ListItem>> = this.hideAds.flatMapLatest { dao.unread(it) }.distinctUntilChanged()
 
     /** Last read first. */
-    val read: Flow<List<ReadItem>> = dao.read().distinctUntilChanged()
+    val read: Flow<List<ReadItem>> = this.hideAds.flatMapLatest { dao.read(it) }.distinctUntilChanged()
 
     /** [first] is the feed if it has been loaded already. An address that exists is left as it is. */
     suspend fun addSource(feedUrl: String, siteUrl: String?, name: String, first: ParsedFeed?): Long = db.withTransaction {
@@ -84,8 +90,11 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarge
     /** Returns the batch for [undo]. */
     suspend fun markRead(id: Long): Long = db.withTransaction { nextBatch().also { dao.markRead(id, it) } }
 
-    /** Leaves articles alone that were stored after [upToId]. */
-    suspend fun markAllRead(upToId: Long): Long = db.withTransaction { nextBatch().also { dao.markAllRead(upToId, it) } }
+    /** Leaves articles alone that were stored after [upToId], except for hidden ads, which nobody waits for. */
+    suspend fun markAllRead(upToId: Long): Long {
+        val withHiddenAds = hideAds.first()
+        return db.withTransaction { nextBatch().also { dao.markAllRead(upToId, withHiddenAds, it) } }
+    }
 
     /** Makes exactly the articles of one action unread again. */
     suspend fun undo(batch: Long) = dao.undo(batch)
