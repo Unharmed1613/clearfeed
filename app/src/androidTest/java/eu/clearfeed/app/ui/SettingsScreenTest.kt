@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -119,8 +120,9 @@ class SettingsScreenTest {
         rule.onNode(hasContentDescription(text(R.string.text_size))).performClick()
         rule.onNodeWithText(text(R.string.larger)).performClick()
         rule.waitUntil(5_000) { size(body) > text }
-        assertEquals(1.15f, size(body) / text, 0.01f)
-        assertEquals(1.15f, size("Eins") / headline, 0.01f)
+        // Android itself enlarges large text less than small text.
+        assertEquals(1.15f, size(body) / text, 0.03f)
+        assertTrue(size("Eins") > headline)
         assertEquals(button, size(text(R.string.open_in_browser)))
         assertEquals(TextSize.LARGE, values().textSize)
     }
@@ -173,14 +175,27 @@ class SettingsScreenTest {
         rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).assertIsOff()
     }
 
+    @Test fun fullStorageIsExplainedInTheArticle() {
+        data.source("A", data.item("Eins", 1, "<p>$body</p>"))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openArticle()
+        screens.preferences.full = true
+        rule.onNode(hasContentDescription(text(R.string.text_size))).performClick()
+        rule.onNodeWithText(text(R.string.larger)).performClick()
+        waitFor(text(R.string.storage_full))
+        rule.onNodeWithText(text(R.string.storage_full)).assertIsDisplayed()
+    }
+
+    /** Also for someone who has scrolled down. */
     @Test fun fullStorageIsExplained() {
         data.source("A", data.item("Eins", 1))
         rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
         openSettings()
         screens.preferences.full = true
-        rule.onNodeWithText(text(R.string.theme_dark)).performClick()
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.export_sources)))
+        rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).performClick()
         waitFor(text(R.string.storage_full))
-        assertEquals(ThemeChoice.SYSTEM, values().theme)
-        assertTrue(nodes(text(R.string.appearance)).isNotEmpty())
+        rule.onNodeWithText(text(R.string.storage_full)).assertIsDisplayed()
+        assertTrue(values().hideAds)
     }
 }

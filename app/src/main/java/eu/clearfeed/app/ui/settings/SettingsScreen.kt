@@ -35,9 +35,9 @@ import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.SectionTitle
 import eu.clearfeed.app.ui.article.Body
+import eu.clearfeed.app.ui.list.StorageFullBar
 import eu.clearfeed.app.ui.sources.ExportButton
 import eu.clearfeed.app.ui.sources.ImportButton
-import eu.clearfeed.app.ui.sources.StorageFull
 import eu.clearfeed.app.ui.sources.TransferNoteText
 import eu.clearfeed.app.ui.sources.TransferViewModel
 
@@ -47,12 +47,11 @@ private val Side = Modifier.padding(horizontal = 22.dp)
 fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSources: Boolean, back: () -> Unit) {
     val values = model.values.collectAsStateWithLifecycle().value ?: return
     val storageFull by model.storageFull.collectAsStateWithLifecycle()
-    Page(stringResource(R.string.settings), back) {
-        if (storageFull) item("full") { StorageFull() }
+    Page(stringResource(R.string.settings), back, bottom = if (storageFull) ({ StorageFullBar(model::onStorageFullShown) }) else null) {
         item("appearance") {
             Group(R.string.appearance)
             Column(Modifier.selectableGroup()) { for (choice in ThemeChoice.entries) Choice(stringResource(choice.text), choice == values.theme) { model.onTheme(choice) } }
-            TextSizeChoice(values.textSize, model::onTextSize)
+            TextSizeChoice(values.textSize) { model.onTextSize(it) }
         }
         item("articles") {
             Group(R.string.articles)

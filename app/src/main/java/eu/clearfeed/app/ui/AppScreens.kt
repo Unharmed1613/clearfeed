@@ -79,7 +79,7 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
         stack = stack.dropLast(1)
         states.removeState(closed)
         if (closed == ADD) addClosed()
-        if (closed == SETTINGS) { models.settings.onClosed(); models.transfer.onClosed() }
+        if (closed == SETTINGS) { models.settings.onStorageFullShown(); models.transfer.onClosed() }
         if (closed.startsWith(ARTICLE)) opened.viewModelStore.clear()
     }
     BackHandler(enabled = !atStart) { close(stack.last()) }

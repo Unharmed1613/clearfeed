@@ -54,12 +54,13 @@ import eu.clearfeed.app.ui.moment
 import eu.clearfeed.app.ui.settings.TextScale
 import eu.clearfeed.app.ui.settings.TextSizeMenu
 import eu.clearfeed.app.ui.theme.Display
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 
 private val Headline = TextStyle(fontFamily = Display, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em)
 
 @Composable
-fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, textSize: TextSize, changeTextSize: (TextSize) -> Unit, back: () -> Unit) {
+fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, textSize: TextSize, changeTextSize: (TextSize) -> Deferred<Boolean>, back: () -> Unit) {
     val model = viewModel(key = "article:$id") { ArticleViewModel(store, pages, id) }
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -82,7 +83,10 @@ fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, textSize: TextS
         Page(
             title = null, back = back,
             actions = {
-                if (article != null) TextSizeMenu(textSize, changeTextSize)
+                if (article != null) TextSizeMenu(textSize) { size ->
+                    val done = changeTextSize(size)
+                    scope.launch { if (!done.await()) messages.showSnackbar(storageFull) }
+                }
                 if (article != null && url != null) IconAction(R.drawable.ic_share, stringResource(R.string.share)) { start(share(article.title, url)) }
                 if (article != null) MarkReadMenu(marked ?: article.read) {
                     val wanted = !(marked ?: article.read)

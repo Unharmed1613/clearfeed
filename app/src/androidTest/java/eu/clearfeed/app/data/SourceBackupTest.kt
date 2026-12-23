@@ -79,7 +79,22 @@ class SourceBackupTest {
         save("a")
         val first = start()
         data.store.removeSource(data.store.sources.first().single().id)
-        waitForSaved()
+        withTimeout(5_000) { while (file.exists()) delay(20) }
+        first.cancelAndJoin()
+        val second = start()
+        assertEquals(emptyList<String>(), names())
+        second.cancelAndJoin()
+    }
+
+    /** Writing the empty list could fail, and the old one would bring them back. */
+    @Test fun removedSourcesDoNotReturnWithFullStorage() = runBlocking {
+        val a = data.source("a")
+        val first = start()
+        waitForSaved("a")
+        // Nothing can be written beside the file any more.
+        File(folder, "sources.opml.new").mkdirs()
+        data.store.removeSource(a)
+        withTimeout(5_000) { while (file.exists()) delay(20) }
         first.cancelAndJoin()
         val second = start()
         assertEquals(emptyList<String>(), names())

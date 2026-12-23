@@ -3,7 +3,6 @@ package eu.clearfeed.app.ui
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -11,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -51,6 +51,7 @@ class SourcesUiTest {
     private fun waitGone(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
     private fun sources() = runBlocking { data.store.sources.first() }
     private fun waitForSources(vararg names: String) = rule.waitUntil(5_000) { sources().map { it.name } == names.toList() }
+    private fun waitForDone() = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text(R.string.done)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     private fun suggestion(name: String) = rule.onNode(isToggleable() and hasText(name))
     private fun tagesschau() = Catalog.byHost("tagesschau.de")!!
     private fun openSources() {
@@ -77,7 +78,8 @@ class SourcesUiTest {
         waitFor("tagesschau")
         suggestion("tagesschau").performClick()
         waitForSources("tagesschau")
-        rule.onNodeWithText(text(R.string.done)).assertIsEnabled().performClick()
+        waitForDone()
+        rule.onNodeWithText(text(R.string.done)).performClick()
         waitFor(text(R.string.today))
         assertEquals(sources().map { it.id }, refresher.single)
         assertEquals(tagesschau().feedUrl, sources().single().feedUrl)
@@ -240,7 +242,8 @@ class SourcesUiTest {
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(isToggleable() and hasText("Mein Blog"))
         suggestion("Mein Blog").assertIsOn().performClick()
         waitForSources("Meine Tagesschau")
-        rule.onNodeWithText(text(R.string.done)).assertIsEnabled().performClick()
+        waitForDone()
+        rule.onNodeWithText(text(R.string.done)).performClick()
         waitFor(text(R.string.today))
     }
 
@@ -301,5 +304,23 @@ class SourcesUiTest {
         rule.waitForIdle()
         assertEquals(1, sources().size)
         for (id in listOf(R.string.import_unreadable, R.string.not_a_list)) assertEquals(0, rule.onAllNodesWithText(text(id)).fetchSemanticsNodes().size)
+    }
+
+    /** A slow cloud drive may answer long after the user has moved on. */
+    @Test fun lateImportSaysNothingElsewhere() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        val transfer = screens.models.transfer
+        val added = mutableListOf<Long>()
+        val list = Opml.write(listOf(OpmlFeed("https://blog.example/feed", null, "Mein Blog")))
+        rule.runOnUiThread {
+            transfer.import({ release.await(); list.byteInputStream() }) { added += it }
+            transfer.onClosed()
+        }
+        release.countDown()
+        waitForSources("Mein Blog")
+        rule.waitUntil(5_000) { refresher.single.size == 1 }
+        rule.waitForIdle()
+        assertEquals(null, transfer.note.value)
+        assertEquals(emptyList<Long>(), added)
     }
 }

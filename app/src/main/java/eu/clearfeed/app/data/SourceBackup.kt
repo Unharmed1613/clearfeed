@@ -29,7 +29,7 @@ class SourceBackup(private val store: FeedStore, private val file: File) {
     suspend fun run() = withContext(Dispatchers.IO) {
         // Without space the file must stay as it is, the next start tries again.
         val restored = try { tryWrite { restore() } } finally { _ready.value = true }
-        if (restored) store.sources.map { sources -> Opml.write(sources.map { it.toOpml() }) }.distinctUntilChanged().collect(::write)
+        if (restored) store.sources.map { sources -> if (sources.isEmpty()) null else Opml.write(sources.map { it.toOpml() }) }.distinctUntilChanged().collect(::write)
     }
 
     private suspend fun restore() {
@@ -38,8 +38,10 @@ class SourceBackup(private val store: FeedStore, private val file: File) {
         Opml.read(bytes)?.let { store.addSources(it.feeds) }
     }
 
-    private fun write(list: String) {
+    private fun write(list: String?) {
         val target = AtomicFile(file)
+        // Needs no space, so that sources removed on purpose cannot come back.
+        if (list == null) return target.delete()
         try {
             file.parentFile?.mkdirs()
             val out = target.startWrite()

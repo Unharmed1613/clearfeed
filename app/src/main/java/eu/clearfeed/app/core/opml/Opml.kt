@@ -14,7 +14,7 @@ data class OpmlList(val feeds: List<OpmlFeed>, val unusable: Int)
 /** The format in which feed readers hand over their sources. */
 object Opml {
     private const val MAX_NAME = 200
-    private val http = Regex("^http://", RegexOption.IGNORE_CASE)
+    private val http = Regex("^http://([^/?#]*?)(:80)?(?=[/?#]|$)", RegexOption.IGNORE_CASE)
     private val blank = Regex("\\s+")
 
     /** Folders are left out, their feeds are not. Null if this is no such list. */
@@ -48,7 +48,7 @@ object Opml {
     private fun Element.value(name: String) = attributes().getIgnoreCase(name).replace(blank, " ").trim()
 
     /** Most old lists still say "http", while nearly every server answers to "https" by now. */
-    private fun address(link: String): String? = (Urls.normalizeInput(link.replace(http, "https://")) as? InputUrl.Ok)?.url
+    private fun address(link: String): String? = (Urls.normalizeInput(link.replace(http, "https://$1")) as? InputUrl.Ok)?.url
 
     private fun escape(text: String) = buildString {
         for (c in text) when {

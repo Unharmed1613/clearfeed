@@ -33,6 +33,7 @@ class OpmlTest {
 
     @Test fun httpBecomesHttps() {
         assertEquals(listOf("https://a.example/feed", "https://b.example/feed"), urls(outline("http://a.example/feed") + outline("HTTP://b.example/feed")))
+        assertEquals(listOf("https://c.example/feed", "https://d.example:8080/feed"), urls(outline("http://c.example:80/feed") + outline("http://d.example:8080/feed")))
     }
 
     @Test fun attributeNamesInAnyCase() {

@@ -19,24 +19,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import eu.clearfeed.app.R
 import eu.clearfeed.app.data.TextSize
 
-/** Enlarges text on top of what the phone does, which enlarges small text more than large text. */
-private data class TextDensity(private val phone: Density, private val factor: Float) : Density {
-    override val density get() = phone.density
-    override val fontScale get() = phone.fontScale * factor
-    override fun TextUnit.toDp(): Dp = with(phone) { this@toDp.toDp() } * factor
-    override fun Dp.toSp(): TextUnit = with(phone) { (this@toSp / factor).toSp() }
-}
-
+/** Enlarges text on top of what the phone does, and like the phone: large text grows less than small text. */
 @Composable
 fun TextScale(size: TextSize, content: @Composable () -> Unit) {
     val phone = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides if (size == TextSize.NORMAL) phone else remember(phone, size) { TextDensity(phone, size.factor) }, content = content)
+    CompositionLocalProvider(LocalDensity provides if (size == TextSize.NORMAL) phone else Density(phone.density, phone.fontScale * size.factor), content = content)
 }
 
 /** "Aa": stays open, so that one can try the sizes. */
