@@ -1,6 +1,7 @@
 package eu.clearfeed.app.ui.list
 
 import eu.clearfeed.app.data.ListItem
+import eu.clearfeed.app.data.ReadItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,12 +40,28 @@ fun listRows(unread: List<ListItem>, horizonId: Long, today: LocalDate, zone: Zo
     var waiting = 0
     for (item in unread) {
         if (item.id > horizonId) { waiting++; continue }
-        val date = minOf(Instant.ofEpochMilli(item.sortAt).atZone(zone).toLocalDate(), today)
+        val date = day(item.sortAt, today, zone)
         if (date != day) {
-            rows += Row.Day(if (date == today) DayLabel.Today else if (date == today.minusDays(1)) DayLabel.Yesterday else DayLabel.Date(date))
+            rows += Row.Day(dayLabel(date, today))
             day = date
         }
         rows += Row.Item(item)
     }
     return rows to waiting
 }
+
+/** Read articles under the days on which they were read. */
+fun readRows(read: List<ReadItem>, today: LocalDate, zone: ZoneId): List<Row> {
+    val rows = ArrayList<Row>(read.size + 8)
+    var day: LocalDate? = null
+    for ((item, readAt) in read) {
+        val date = day(readAt, today, zone)
+        if (date != day) rows += Row.Day(dayLabel(date, today))
+        day = date
+        rows += Row.Item(item)
+    }
+    return rows
+}
+
+private fun day(at: Long, today: LocalDate, zone: ZoneId) = minOf(Instant.ofEpochMilli(at).atZone(zone).toLocalDate(), today)
+private fun dayLabel(date: LocalDate, today: LocalDate) = if (date == today) DayLabel.Today else if (date == today.minusDays(1)) DayLabel.Yesterday else DayLabel.Date(date)

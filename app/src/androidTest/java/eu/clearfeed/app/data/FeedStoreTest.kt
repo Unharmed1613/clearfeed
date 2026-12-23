@@ -296,4 +296,43 @@ class FeedStoreTest {
         store.savePage(99, page)
         assertNull(store.page(99))
     }
+
+    private suspend fun readTitles() = store.read.first().map { it.item.title }
+
+    @Test fun readIsSortedByReadingTime() = runTest {
+        add(items = arrayOf(item("a", 1), item("b", 2), item("c", 3), item("d", 4)))
+        store.markRead(id("c"))
+        now += HOUR
+        store.markRead(id("a"))
+        assertEquals(listOf("a", "c"), readTitles())
+        now += HOUR
+        store.markAllRead(Long.MAX_VALUE)
+        assertEquals(listOf("b", "d", "a", "c"), readTitles())
+        assertEquals(now, store.read.first().first().readAt)
+    }
+
+    @Test fun unreadAgainStaysThirtyDays() = runTest {
+        add(items = arrayOf(item("a")))
+        val a = id("a")
+        now += 20 * DAY
+        store.markRead(a)
+        now += 15 * DAY
+        store.markUnread(a)
+        store.cleanUp()
+        assertEquals(listOf("a"), titles())
+        now += 31 * DAY
+        store.cleanUp()
+        assertEquals(emptyList<String>(), titles())
+    }
+
+    @Test fun unreadAgainIsNotDuplicatedByFeed() = runTest {
+        val items = arrayOf(item("a"), item("b"))
+        val source = add(items = items)
+        val a = id("a")
+        store.markRead(a)
+        store.markUnread(a)
+        store.applyFeed(source, feed(*items), null, null)
+        assertEquals(listOf("a", "b"), titles())
+        assertEquals(emptyList<String>(), readTitles())
+    }
 }

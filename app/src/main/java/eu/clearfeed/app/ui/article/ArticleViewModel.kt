@@ -34,8 +34,8 @@ sealed interface FullText {
     data class Missing(val problem: PageProblem) : FullText
 }
 
-/** [url] is free of tracking; null if the feed gave none. */
-data class ArticleUi(val sourceName: String, val title: String, val sortAt: Long, val url: String?, val blocks: List<Block>, val fullText: FullText)
+/** [url] is free of tracking; null if the feed gave none. [read] is what it was when it was opened. */
+data class ArticleUi(val sourceName: String, val title: String, val sortAt: Long, val url: String?, val blocks: List<Block>, val fullText: FullText, val read: Boolean)
 
 sealed interface ArticleState {
     data object Loading : ArticleState
@@ -87,7 +87,7 @@ class ArticleViewModel(private val store: FeedStore, private val pages: PageSour
         return ArticleUi(
             article.sourceName, article.title, article.sortAt, article.url?.let(Urls::stripTracking),
             if (first?.trim().equals(article.title, ignoreCase = true)) blocks.drop(1) else blocks,
-            fullText,
+            fullText, read = article.readAt != null,
         )
     }
 

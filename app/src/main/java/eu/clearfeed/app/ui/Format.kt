@@ -24,3 +24,7 @@ fun Context.monthYear(at: Instant): String =
 
 /** The time, with the date unless it is today. */
 fun Context.moment(at: Long): String = if (day(at) == LocalDate.now()) time(at) else date(day(at)) + ", " + time(at)
+
+/** The time, with day and month in figures unless it is today. */
+fun Context.shortMoment(at: Long): String =
+    if (day(at) == LocalDate.now()) time(at) else DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dM"), locale).format(day(at)) + ", " + time(at)

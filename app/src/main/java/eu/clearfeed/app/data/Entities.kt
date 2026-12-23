@@ -1,5 +1,6 @@
 package eu.clearfeed.app.data
 
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -56,6 +57,9 @@ data class KnownRow(val sourceId: Long, val key: String)
 
 /** An article as the list shows it. */
 data class ListItem(val id: Long, val sourceId: Long, val sourceName: String, val colorIndex: Int, val title: String, val sortAt: Long)
+
+/** An article the user has read. */
+data class ReadItem(@Embedded val item: ListItem, val readAt: Long)
 
 /** An article to read. */
 data class Article(val id: Long, val sourceName: String, val title: String, val url: String?, val sortAt: Long, val html: String, val readAt: Long?)

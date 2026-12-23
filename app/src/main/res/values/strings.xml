@@ -31,6 +31,11 @@
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
 
+    <string name="read">Read</string>
+    <string name="read_note">Read articles stay here for 30 days.</string>
+    <string name="nothing_read">Nothing read yet.</string>
+    <string name="mark_unread">Mark as unread</string>
+
     <string name="what_to_read">What would you like to read?</string>
     <string name="sources">Sources</string>
     <string name="no_sources">No sources yet.</string>

@@ -27,6 +27,11 @@
     <string name="back">Zurück</string>
     <string name="cancel">Abbrechen</string>
 
+    <string name="read">Gelesen</string>
+    <string name="read_note">Gelesenes bleibt 30 Tage hier.</string>
+    <string name="nothing_read">Noch nichts gelesen.</string>
+    <string name="mark_unread">Als ungelesen markieren</string>
+
     <string name="what_to_read">Was möchtest du lesen?</string>
     <string name="sources">Quellen</string>
     <string name="no_sources">Noch keine Quellen.</string>

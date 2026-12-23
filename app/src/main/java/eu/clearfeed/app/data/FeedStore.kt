@@ -21,6 +21,9 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarge
     /** Newest first. */
     val unread: Flow<List<ListItem>> = dao.unread().distinctUntilChanged()
 
+    /** Last read first. */
+    val read: Flow<List<ReadItem>> = dao.read().distinctUntilChanged()
+
     /** [first] is the feed if it has been loaded already. An address that exists is left as it is. */
     suspend fun addSource(feedUrl: String, siteUrl: String?, name: String, first: ParsedFeed?): Long = db.withTransaction {
         dao.sourceId(feedUrl) ?: run {
@@ -86,7 +89,9 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long) : LoadTarge
 
     /** Makes exactly the articles of one action unread again. */
     suspend fun undo(batch: Long) = dao.undo(batch)
-    suspend fun markUnread(id: Long) = dao.markUnread(id)
+
+    /** Counts as just loaded, so that the next [cleanUp] does not take it away. */
+    suspend fun markUnread(id: Long) = dao.markUnread(id, now())
 
     /** Read articles go 30 days after reading, unread ones 30 days after loading. */
     override suspend fun cleanUp() = dao.cleanUp(before = now() - KEEP_MS)

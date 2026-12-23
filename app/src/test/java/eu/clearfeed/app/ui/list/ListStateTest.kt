@@ -1,6 +1,7 @@
 package eu.clearfeed.app.ui.list
 
 import eu.clearfeed.app.data.ListItem
+import eu.clearfeed.app.data.ReadItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -32,5 +33,11 @@ class ListStateTest {
 
     @Test fun itemsAboveHorizonWait() {
         assertEquals(listOf(1L) to 2, show(item(3, "2026-12-19T12:00:00Z"), item(2, "2026-12-19T11:00:00Z"), item(1, "2026-12-19T10:00:00Z"), horizon = 1))
+    }
+
+    @Test fun readRowsGroupByReadingDay() {
+        fun read(id: Long, at: String) = ReadItem(item(id, "2026-12-01T10:00:00Z"), Instant.parse(at).toEpochMilli())
+        val rows = readRows(listOf(read(3, "2026-12-19T10:00:00Z"), read(2, "2026-12-18T23:30:00Z"), read(1, "2026-12-18T10:00:00Z")), today, berlin)
+        assertEquals(listOf(DayLabel.Today, 3L, 2L, DayLabel.Yesterday, 1L), rows.map { if (it is Row.Item) it.item.id else (it as Row.Day).label })
     }
 }

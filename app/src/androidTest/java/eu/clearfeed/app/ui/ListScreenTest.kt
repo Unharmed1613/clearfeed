@@ -47,7 +47,7 @@ class ListScreenTest {
     @After fun close() = data.close()
 
     private fun show() = rule.setContent { Content() }
-    @Composable private fun Content() = ClearfeedTheme { ListRoute(model, openArticle = { opened += it }, openSources = {}) }
+    @Composable private fun Content() = ClearfeedTheme { ListRoute(model, openArticle = { opened += it }, openSources = {}, openRead = {}) }
 
     private fun waitFor(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }

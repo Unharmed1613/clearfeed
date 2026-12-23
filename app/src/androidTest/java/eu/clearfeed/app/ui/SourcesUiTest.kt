@@ -19,34 +19,27 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import eu.clearfeed.app.R
 import eu.clearfeed.app.data.LoadError
-import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.sources.Catalog
-import eu.clearfeed.app.sources.FeedFinder
-import eu.clearfeed.app.ui.list.ListViewModel
-import eu.clearfeed.app.ui.sources.AddSourceViewModel
-import eu.clearfeed.app.ui.sources.SourcesViewModel
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
+import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.time.Instant
 
 class SourcesUiTest {
     @get:Rule val rule = createComposeRule()
     private val data = TestStore()
     private val refresher = FakeRefresher()
     private val web = FakeWeb()
-    private val list by lazy { ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)) }
-    private val add by lazy { AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher) }
-    private val manage by lazy { SourcesViewModel(data.store) }
+    private val pages = FakePages()
+    private val screens = TestScreens(data, refresher, pages, web)
 
     @After fun close() = data.close()
 
-    private val pages = FakePages()
-    private fun show() = rule.setContent { ClearfeedTheme { AppScreens(data.store, pages, list, add, manage) } }
+    private fun show() = rule.setContent { ClearfeedTheme { screens.Content() } }
     private fun waitFor(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
     private fun sources() = runBlocking { data.store.sources.first() }

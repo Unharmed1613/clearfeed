@@ -26,6 +26,8 @@ import eu.clearfeed.app.net.PageSource
 import eu.clearfeed.app.ui.article.ArticleScreen
 import eu.clearfeed.app.ui.list.ListRoute
 import eu.clearfeed.app.ui.list.ListViewModel
+import eu.clearfeed.app.ui.read.ReadScreen
+import eu.clearfeed.app.ui.read.ReadViewModel
 import eu.clearfeed.app.ui.sources.AddSourceScreen
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesScreen
@@ -33,6 +35,7 @@ import eu.clearfeed.app.ui.sources.SourcesViewModel
 
 private const val LIST = "list"
 private const val SOURCES = "sources"
+private const val READ = "read"
 private const val ADD = "add"
 private const val ARTICLE = "article:"
 
@@ -42,10 +45,13 @@ private class OpenedArticle : ViewModel(), ViewModelStoreOwner {
     override fun onCleared() = viewModelStore.clear()
 }
 
+/** What the screens show and do, apart from the opened article. */
+class Models(val list: ListViewModel, val add: AddSourceViewModel, val sources: SourcesViewModel, val read: ReadViewModel)
+
 /** All screens and the way between them. Without any source, choosing one is the first screen. */
 @Composable
-fun AppScreens(store: FeedStore, pages: PageSource, list: ListViewModel, add: AddSourceViewModel, manage: SourcesViewModel) {
-    val sources by manage.sources.collectAsStateWithLifecycle()
+fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
+    val sources by models.sources.sources.collectAsStateWithLifecycle()
     var stack by rememberSaveable { mutableStateOf(listOf(LIST)) }
     var choosingFirst by rememberSaveable { mutableStateOf(false) }
     val states = rememberSaveableStateHolder()
@@ -57,13 +63,14 @@ fun AppScreens(store: FeedStore, pages: PageSource, list: ListViewModel, add: Ad
     LaunchedEffect(atStart, known.isEmpty()) { if (atStart && known.isEmpty()) choosingFirst = true }
     val screen = if (atStart && (choosingFirst || known.isEmpty())) ADD else stack.last()
 
-    fun open(next: String) { stack = stack + next }
+    // Only the screen on top opens another one: a second tap on its way out must not count.
+    fun open(from: String, next: String) { if (stack.last() == from) stack = stack + next }
     fun close(closed: String) {
         // A second tap while the screen is already going away must not close the one below.
         if (stack.size == 1 || stack.last() != closed) return
         stack = stack.dropLast(1)
         states.removeState(closed)
-        if (closed == ADD) add.onClosed()
+        if (closed == ADD) models.add.onClosed()
         if (closed.startsWith(ARTICLE)) opened.viewModelStore.clear()
     }
     BackHandler(enabled = !atStart) { close(stack.last()) }
@@ -72,10 +79,13 @@ fun AppScreens(store: FeedStore, pages: PageSource, list: ListViewModel, add: Ad
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             states.SaveableStateProvider(screen) {
                 when {
-                    screen == LIST -> ListRoute(list, openArticle = { if (atStart) open(ARTICLE + it) }, openSources = { open(SOURCES) })
-                    screen == SOURCES -> SourcesScreen(manage, add = { open(ADD) }, back = { close(SOURCES) })
-                    screen == ADD && atStart -> AddSourceScreen(add, back = null, done = { choosingFirst = false; states.removeState(ADD); add.onClosed() })
-                    screen == ADD -> AddSourceScreen(add, back = { close(ADD) }, done = { close(ADD) })
+                    screen == LIST -> ListRoute(
+                        models.list, openArticle = { open(LIST, ARTICLE + it) }, openSources = { open(LIST, SOURCES) }, openRead = { open(LIST, READ) },
+                    )
+                    screen == READ -> ReadScreen(models.read, openArticle = { open(READ, ARTICLE + it) }, back = { close(READ) })
+                    screen == SOURCES -> SourcesScreen(models.sources, add = { open(SOURCES, ADD) }, back = { close(SOURCES) })
+                    screen == ADD && atStart -> AddSourceScreen(models.add, back = null, done = { choosingFirst = false; states.removeState(ADD); models.add.onClosed() })
+                    screen == ADD -> AddSourceScreen(models.add, back = { close(ADD) }, done = { close(ADD) })
                     else -> CompositionLocalProvider(LocalViewModelStoreOwner provides opened) {
                         ArticleScreen(store, pages, id = screen.removePrefix(ARTICLE).toLong(), back = { close(screen) })
                     }

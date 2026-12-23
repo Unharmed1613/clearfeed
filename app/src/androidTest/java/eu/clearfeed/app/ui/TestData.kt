@@ -1,5 +1,6 @@
 package eu.clearfeed.app.ui
 
+import androidx.compose.runtime.Composable
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import eu.clearfeed.app.core.feed.ParsedFeed
@@ -9,12 +10,18 @@ import eu.clearfeed.app.data.FeedStore
 import eu.clearfeed.app.net.PageProblem
 import eu.clearfeed.app.net.PageResult
 import eu.clearfeed.app.net.PageSource
+import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.RefreshResult
 import eu.clearfeed.app.net.Refresher
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
+import eu.clearfeed.app.sources.FeedFinder
+import eu.clearfeed.app.ui.list.ListViewModel
+import eu.clearfeed.app.ui.read.ReadViewModel
+import eu.clearfeed.app.ui.sources.AddSourceViewModel
+import eu.clearfeed.app.ui.sources.SourcesViewModel
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 
 val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -45,4 +52,17 @@ class FakeRefresher(var result: RefreshResult = RefreshResult(1, 0)) : Refresher
 class FakePages(@Volatile var answer: suspend (String) -> PageResult = { PageResult.Failed(PageProblem.NO_TEXT) }) : PageSource {
     val asked = CopyOnWriteArrayList<String>()
     override suspend fun load(url: String, feedHtml: String): PageResult { asked += url; return answer(url) }
+}
+
+/** All screens on top of [data], with nothing real behind them. */
+class TestScreens(private val data: TestStore, val refresher: FakeRefresher = FakeRefresher(), val pages: FakePages = FakePages(), web: FakeWeb = FakeWeb()) {
+    val models by lazy {
+        Models(
+            list = ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)),
+            add = AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher),
+            sources = SourcesViewModel(data.store),
+            read = ReadViewModel(data.store),
+        )
+    }
+    @Composable fun Content() = AppScreens(data.store, pages, models)
 }

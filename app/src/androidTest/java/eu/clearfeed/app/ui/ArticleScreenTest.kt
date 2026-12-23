@@ -32,11 +32,6 @@ import eu.clearfeed.app.R
 import eu.clearfeed.app.core.article.PageText
 import eu.clearfeed.app.net.PageProblem
 import eu.clearfeed.app.net.PageResult
-import eu.clearfeed.app.net.RefreshPolicy
-import eu.clearfeed.app.sources.FeedFinder
-import eu.clearfeed.app.ui.list.ListViewModel
-import eu.clearfeed.app.ui.sources.AddSourceViewModel
-import eu.clearfeed.app.ui.sources.SourcesViewModel
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -59,9 +54,7 @@ class ArticleScreenTest {
     private val refresher = FakeRefresher()
     private val web = FakeWeb()
     private val pages = FakePages()
-    private val list by lazy { ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)) }
-    private val add by lazy { AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher) }
-    private val manage by lazy { SourcesViewModel(data.store) }
+    private val screens = TestScreens(data, refresher, pages, web)
     private val started = mutableListOf<Intent>()
     private var browser = true
 
@@ -78,7 +71,7 @@ class ArticleScreenTest {
         val context = object : ContextWrapper(activity) {
             override fun startActivity(intent: Intent) { if (browser) started += intent else throw ActivityNotFoundException() }
         }
-        CompositionLocalProvider(LocalContext provides context) { ClearfeedTheme { AppScreens(data.store, pages, list, add, manage) } }
+        CompositionLocalProvider(LocalContext provides context) { ClearfeedTheme { screens.Content() } }
     }
     private fun nodes(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes()
     private fun waitFor(text: String) = rule.waitUntil(5_000) { nodes(text).isNotEmpty() }

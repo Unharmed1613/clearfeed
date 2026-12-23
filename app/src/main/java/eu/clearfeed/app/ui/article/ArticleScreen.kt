@@ -63,8 +63,8 @@ fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, back: () -> Uni
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
 
-    // Opening does not mark as read, only the reader does. The list holds unread articles only, so every article starts unread.
-    var read by rememberSaveable { mutableStateOf(false) }
+    // Opening does not mark as read, only the reader does. Null until then.
+    var marked by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
     val storageFull = stringResource(R.string.storage_full)
     val noBrowser = stringResource(R.string.no_browser)
@@ -80,11 +80,11 @@ fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, back: () -> Uni
             title = null, back = back,
             actions = {
                 if (article != null && url != null) IconAction(R.drawable.ic_share, stringResource(R.string.share)) { start(share(article.title, url)) }
-                if (article != null) MarkReadMenu(read) {
-                    val wanted = !read
-                    read = wanted
+                if (article != null) MarkReadMenu(marked ?: article.read) {
+                    val wanted = !(marked ?: article.read)
+                    marked = wanted
                     val done = model.mark(wanted)
-                    scope.launch { if (!done.await()) { read = !wanted; messages.showSnackbar(storageFull) } }
+                    scope.launch { if (!done.await()) { marked = !wanted; messages.showSnackbar(storageFull) } }
                 }
             },
             bottom = url?.let { { Button({ browse(it) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(if (article.fullText == FullText.Limited) R.string.continue_at_publisher else R.string.open_in_browser)) } } },
