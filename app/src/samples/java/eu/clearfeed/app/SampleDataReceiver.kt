@@ -33,10 +33,11 @@ class SampleDataReceiver : BroadcastReceiver() {
             val now = Instant.now()
             sources.forEachIndexed { s, name ->
                 val items = (s until count step sources.size).map {
-                    val minutes = if (count > 200) it * 2L else it * 47L
-                    ParsedItem("probe-$it", "https://example.com/$it", titles[it % titles.size], now.minusSeconds(minutes * 60), text)
+                    // Large numbers must fit into the 48 hours that the first load takes.
+                    val seconds = if (count > 200) it * 45L * 3_600 / count else it * 47L * 60
+                    ParsedItem("probe-$it", "https://example.com/$it", titles[it % titles.size], now.minusSeconds(seconds), text)
                 }
-                context.graph.store.addSource("https://probe-$s.invalid/feed", null, name, ParsedFeed(name, null, items))
+                context.graph.store.addSource("https://probe-$s-$count.invalid/feed", null, name, ParsedFeed(name, null, items))
             }
             // The oldest are read.
             context.graph.store.run { unread.first().takeLast(read).forEach { markRead(it.id) } }
