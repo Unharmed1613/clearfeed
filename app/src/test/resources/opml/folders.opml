@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0">
+  <head><title>Meine Feeds</title></head>
+  <body>
+    <outline text="Nachrichten" title="Nachrichten">
+      <outline type="rss" text="Küstenpost" title="Küstenpost" xmlUrl="https://kueste.example/feed" htmlUrl="https://kueste.example/"/>
+      <outline text="Unterordner"><outline type="rss" text="Tief &amp; tiefer" xmlUrl="https://tief.example/rss?a=1&amp;b=2"/></outline>
+    </outline>
+    <outline type="rss" text="Ohne Ordner" title="Ohne Ordner" xmlUrl="https://frei.example/atom.xml" htmlUrl="http://frei.example"/>
+  </body>
+</opml>

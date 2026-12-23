@@ -35,12 +35,16 @@ import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.SectionTitle
 import eu.clearfeed.app.ui.article.Body
+import eu.clearfeed.app.ui.sources.ExportButton
+import eu.clearfeed.app.ui.sources.ImportButton
 import eu.clearfeed.app.ui.sources.StorageFull
+import eu.clearfeed.app.ui.sources.TransferNoteText
+import eu.clearfeed.app.ui.sources.TransferViewModel
 
 private val Side = Modifier.padding(horizontal = 22.dp)
 
 @Composable
-fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
+fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSources: Boolean, back: () -> Unit) {
     val values = model.values.collectAsStateWithLifecycle().value ?: return
     val storageFull by model.storageFull.collectAsStateWithLifecycle()
     Page(stringResource(R.string.settings), back) {
@@ -54,6 +58,14 @@ fun SettingsScreen(model: SettingsViewModel, back: () -> Unit) {
             Group(R.string.articles)
             HideAds(values.hideAds, model::onHideAds)
             Quiet(stringResource(R.string.keep_note))
+        }
+        item("sources") {
+            Group(R.string.source_list)
+            Column(Side.padding(top = 8.dp), Arrangement.spacedBy(4.dp)) {
+                ImportButton(transfer)
+                ExportButton(transfer, enabled = hasSources)
+                TransferNoteText(transfer)
+            }
         }
         item("version") { Quiet("clearfeed ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 32.dp)) }
     }

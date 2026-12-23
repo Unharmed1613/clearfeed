@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import eu.clearfeed.app.core.article.PageText
 import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
+import eu.clearfeed.app.core.opml.OpmlFeed
 import eu.clearfeed.app.net.LoadTarget
 import eu.clearfeed.app.ui.theme.SOURCE_COLOR_COUNT
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +40,11 @@ class FeedStore(private val db: FeedDb, private val now: () -> Long, hideAds: Fl
             if (first != null) applyFeed(id, first, null, null)
             id
         }
+    }
+
+    /** Returns the ids of those that did not exist yet, in the given order. Adds all of them or, if that fails, none. */
+    suspend fun addSources(feeds: List<OpmlFeed>): List<Long> = db.withTransaction {
+        feeds.mapNotNull { if (dao.sourceId(it.feedUrl) != null) null else addSource(it.feedUrl, it.siteUrl, it.name, null) }
     }
 
     suspend fun renameSource(id: Long, name: String) = dao.rename(id, name)

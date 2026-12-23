@@ -34,6 +34,7 @@ import eu.clearfeed.app.ui.sources.AddSourceScreen
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesScreen
 import eu.clearfeed.app.ui.sources.SourcesViewModel
+import eu.clearfeed.app.ui.sources.TransferViewModel
 
 private const val LIST = "list"
 private const val SOURCES = "sources"
@@ -49,7 +50,9 @@ private class OpenedArticle : ViewModel(), ViewModelStoreOwner {
 }
 
 /** What the screens show and do, apart from the opened article. */
-class Models(val list: ListViewModel, val add: AddSourceViewModel, val sources: SourcesViewModel, val read: ReadViewModel, val settings: SettingsViewModel)
+class Models(
+    val list: ListViewModel, val add: AddSourceViewModel, val sources: SourcesViewModel, val read: ReadViewModel, val settings: SettingsViewModel, val transfer: TransferViewModel,
+)
 
 /** All screens and the way between them. Without any source, choosing one is the first screen. */
 @Composable
@@ -69,13 +72,14 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
 
     // Only the screen on top opens another one: a second tap on its way out must not count.
     fun open(from: String, next: String) { if (stack.last() == from) stack = stack + next }
+    fun addClosed() { models.add.onClosed(); models.transfer.onClosed() }
     fun close(closed: String) {
         // A second tap while the screen is already going away must not close the one below.
         if (stack.size == 1 || stack.last() != closed) return
         stack = stack.dropLast(1)
         states.removeState(closed)
-        if (closed == ADD) models.add.onClosed()
-        if (closed == SETTINGS) models.settings.onClosed()
+        if (closed == ADD) addClosed()
+        if (closed == SETTINGS) { models.settings.onClosed(); models.transfer.onClosed() }
         if (closed.startsWith(ARTICLE)) opened.viewModelStore.clear()
     }
     BackHandler(enabled = !atStart) { close(stack.last()) }
@@ -90,9 +94,9 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
                     )
                     screen == READ -> ReadScreen(models.read, openArticle = { open(READ, ARTICLE + it) }, back = { close(READ) })
                     screen == SOURCES -> SourcesScreen(models.sources, add = { open(SOURCES, ADD) }, back = { close(SOURCES) })
-                    screen == SETTINGS -> SettingsScreen(models.settings, back = { close(SETTINGS) })
-                    screen == ADD && atStart -> AddSourceScreen(models.add, back = null, done = { choosingFirst = false; states.removeState(ADD); models.add.onClosed() })
-                    screen == ADD -> AddSourceScreen(models.add, back = { close(ADD) }, done = { close(ADD) })
+                    screen == SETTINGS -> SettingsScreen(models.settings, models.transfer, hasSources = known.isNotEmpty(), back = { close(SETTINGS) })
+                    screen == ADD && atStart -> AddSourceScreen(models.add, models.transfer, back = null, done = { choosingFirst = false; states.removeState(ADD); addClosed() })
+                    screen == ADD -> AddSourceScreen(models.add, models.transfer, back = { close(ADD) }, done = { close(ADD) })
                     else -> CompositionLocalProvider(LocalViewModelStoreOwner provides opened) {
                         ArticleScreen(
                             store, pages, id = screen.removePrefix(ARTICLE).toLong(), chosen.textSize, models.settings::onTextSize, back = { close(screen) },

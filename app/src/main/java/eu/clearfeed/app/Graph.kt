@@ -14,6 +14,10 @@ import eu.clearfeed.app.net.PageLoader
 import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.httpClient
 import eu.clearfeed.app.sources.FeedFinder
+import eu.clearfeed.app.sources.SourceTransfer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +36,9 @@ class Graph(context: Context) {
     private val gate = HostGate(now)
     val loader = FeedLoader(Http(client, userAgent), store, visible, gate, now)
     val pages = PageLoader(Http(client, userAgent, visible = visible), gate, now = now)
+    /** For work that goes on when the screen that asked for it is gone. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val transfer = SourceTransfer(store, loader, scope)
     val policy = RefreshPolicy(now)
     val finder = FeedFinder(Http(client, userAgent, visible = visible), now = now)
 }

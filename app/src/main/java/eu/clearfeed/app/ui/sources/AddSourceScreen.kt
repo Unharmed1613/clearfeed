@@ -63,7 +63,7 @@ import eu.clearfeed.app.ui.monthYear
 
 /** [back] is null at the first start, when there is nothing to go back to. */
 @Composable
-fun AddSourceScreen(model: AddSourceViewModel, back: (() -> Unit)?, done: () -> Unit) {
+fun AddSourceScreen(model: AddSourceViewModel, transfer: TransferViewModel, back: (() -> Unit)?, done: () -> Unit) {
     val sources by model.sources.collectAsStateWithLifecycle()
     val addedHere by model.addedHere.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
@@ -96,6 +96,12 @@ fun AddSourceScreen(model: AddSourceViewModel, back: (() -> Unit)?, done: () -> 
         for ((group, feeds) in Catalog.sections(german)) {
             item(group.name) { Text(stringResource(group.text), Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 4.dp).semantics { heading() }, style = SectionTitle) }
             items(feeds, key = { it.feedUrl }) { feed -> FeedRow(feed.name, feed.host, feed.feedUrl in feedUrls) { model.toggle(feed) } }
+        }
+        item("import") {
+            Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp)) {
+                ImportButton(transfer, model::onImported)
+                TransferNoteText(transfer)
+            }
         }
     }
 

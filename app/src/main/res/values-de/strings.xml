@@ -100,4 +100,25 @@
     <string name="hide_ads">Anzeigen ausblenden</string>
     <string name="hide_ads_note">Beiträge, deren Überschrift mit „Anzeige:“ beginnt</string>
     <string name="keep_note">Ungelesene Beiträge verschwinden 30 Tage nach dem Laden, gelesene 30 Tage nach dem Lesen.</string>
+
+    <string name="source_list">Quellenliste</string>
+    <string name="import_sources">Quellenliste importieren</string>
+    <string name="export_sources">Quellenliste exportieren</string>
+    <string name="source_list_file">clearfeed-quellen.opml</string>
+    <string name="not_a_list">Das ist keine Quellenliste (OPML).</string>
+    <string name="import_unreadable">Die Datei ließ sich nicht lesen.</string>
+    <string name="export_done">Quellenliste gespeichert</string>
+    <string name="export_failed">Die Datei ließ sich nicht speichern.</string>
+    <plurals name="sources_added">
+        <item quantity="one">%d Quelle hinzugefügt</item>
+        <item quantity="other">%d Quellen hinzugefügt</item>
+    </plurals>
+    <plurals name="sources_existing">
+        <item quantity="one">%d hattest du schon</item>
+        <item quantity="other">%d hattest du schon</item>
+    </plurals>
+    <plurals name="sources_unusable">
+        <item quantity="one">%d ließ sich nicht übernehmen</item>
+        <item quantity="other">%d ließen sich nicht übernehmen</item>
+    </plurals>
 </resources>

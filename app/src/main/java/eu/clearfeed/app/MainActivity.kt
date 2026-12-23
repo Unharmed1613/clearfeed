@@ -16,6 +16,7 @@ import eu.clearfeed.app.ui.settings.ChosenTheme
 import eu.clearfeed.app.ui.settings.SettingsViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
+import eu.clearfeed.app.ui.sources.TransferViewModel
 
 class MainActivity : ComponentActivity() {
     private val factory by lazy {
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
             initializer { SourcesViewModel(graph.store) }
             initializer { ReadViewModel(graph.store) }
             initializer { SettingsViewModel(graph.settings) }
+            initializer { TransferViewModel(graph.transfer) }
         }
     }
     private val list: ListViewModel by viewModels { factory }
@@ -32,11 +34,12 @@ class MainActivity : ComponentActivity() {
     private val sources: SourcesViewModel by viewModels { factory }
     private val read: ReadViewModel by viewModels { factory }
     private val settings: SettingsViewModel by viewModels { factory }
+    private val transfer: TransferViewModel by viewModels { factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings)) } }
+        setContent { ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings, transfer)) } }
         // The first picture already has the chosen colours; until then the start screen stays.
         window.decorView.viewTreeObserver.let { observer ->
             observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {

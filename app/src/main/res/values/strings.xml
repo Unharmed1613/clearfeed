@@ -104,4 +104,25 @@
     <string name="hide_ads">Hide ads</string>
     <string name="hide_ads_note">Articles whose headline starts with “Anzeige:”</string>
     <string name="keep_note">Unread articles disappear 30 days after loading, read ones 30 days after reading.</string>
+
+    <string name="source_list">Source list</string>
+    <string name="import_sources">Import source list</string>
+    <string name="export_sources">Export source list</string>
+    <string name="source_list_file">clearfeed-sources.opml</string>
+    <string name="not_a_list">This is not a source list (OPML).</string>
+    <string name="import_unreadable">The file could not be read.</string>
+    <string name="export_done">Source list saved</string>
+    <string name="export_failed">The file could not be saved.</string>
+    <plurals name="sources_added">
+        <item quantity="one">%d source added</item>
+        <item quantity="other">%d sources added</item>
+    </plurals>
+    <plurals name="sources_existing">
+        <item quantity="one">You already had %d</item>
+        <item quantity="other">You already had %d</item>
+    </plurals>
+    <plurals name="sources_unusable">
+        <item quantity="one">%d could not be imported</item>
+        <item quantity="other">%d could not be imported</item>
+    </plurals>
 </resources>

@@ -1,6 +1,14 @@
 package eu.clearfeed.app.ui
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
+import androidx.core.app.ActivityOptionsCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -18,14 +26,19 @@ import eu.clearfeed.app.net.RefreshPolicy
 import eu.clearfeed.app.net.RefreshResult
 import eu.clearfeed.app.net.Refresher
 import eu.clearfeed.app.sources.FeedFinder
+import eu.clearfeed.app.sources.SourceTransfer
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadViewModel
 import eu.clearfeed.app.ui.settings.SettingsViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
+import eu.clearfeed.app.ui.sources.TransferViewModel
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 
@@ -71,6 +84,7 @@ class TestScreens(private val data: TestStore, val refresher: FakeRefresher = Fa
             sources = SourcesViewModel(data.store),
             read = ReadViewModel(data.store),
             settings = SettingsViewModel(settings),
+            transfer = TransferViewModel(SourceTransfer(data.store, refresher, CoroutineScope(Dispatchers.Main))),
         )
     }
     @Composable fun Content() = AppScreens(data.store, pages, models)
@@ -83,5 +97,15 @@ class MemoryPreferences : DataStore<Preferences> {
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
         if (full) throw IOException("No space left on device")
         return transform(data.value).also { data.value = it }
+    }
+}
+
+/** Stands in for the file picker of the phone: answers with [file], or with "cancelled" if there is none. */
+class FakePicker(var file: File? = null, private val installed: Boolean = true) : ActivityResultRegistryOwner {
+    override val activityResultRegistry = object : ActivityResultRegistry() {
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            if (!installed) throw ActivityNotFoundException()
+            dispatchResult(requestCode, if (file == null) Activity.RESULT_CANCELED else Activity.RESULT_OK, Intent().setData(file?.let(Uri::fromFile)))
+        }
     }
 }

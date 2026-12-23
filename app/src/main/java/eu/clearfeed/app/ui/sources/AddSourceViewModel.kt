@@ -65,6 +65,8 @@ class AddSourceViewModel(private val store: FeedStore, private val finder: FeedF
         change { _addedHere.value += store.addSource(preview.feedUrl, preview.siteUrl, preview.title, preview.feed) }
     }
 
+    fun onImported(ids: List<Long>) { _addedHere.value += ids }
+
     fun toggle(feed: CatalogFeed) = change {
         val source = store.sources.first().find { it.feedUrl == feed.feedUrl }
         if (source != null) removeOrAsk(source) else {

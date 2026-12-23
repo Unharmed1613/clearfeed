@@ -1,5 +1,7 @@
 package eu.clearfeed.app.ui
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,9 +20,12 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import eu.clearfeed.app.R
+import eu.clearfeed.app.core.opml.Opml
+import eu.clearfeed.app.core.opml.OpmlFeed
 import eu.clearfeed.app.data.LoadError
 import eu.clearfeed.app.sources.Catalog
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
+import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,11 +40,13 @@ class SourcesUiTest {
     private val refresher = FakeRefresher()
     private val web = FakeWeb()
     private val pages = FakePages()
+    private var picker = FakePicker()
+    private val file = File(context.cacheDir, "test-${System.nanoTime()}.opml")
     private val screens = TestScreens(data, refresher, pages, web)
 
-    @After fun close() = data.close()
+    @After fun close() { data.close(); file.delete() }
 
-    private fun show() = rule.setContent { ClearfeedTheme { screens.Content() } }
+    private fun show() = rule.setContent { CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) { ClearfeedTheme { screens.Content() } } }
     private fun waitFor(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) = rule.waitUntil(5_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty() }
     private fun sources() = runBlocking { data.store.sources.first() }
@@ -215,5 +222,84 @@ class SourcesUiTest {
         show()
         waitFor(text(R.string.what_to_read))
         for (feed in Catalog.feeds) rule.onNode(hasScrollToNodeAction()).performScrollToNode(isToggleable() and hasText(feed.name))
+    }
+
+    private fun scrollTo(id: Int) = rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(id)))
+    private fun import() { scrollTo(R.string.import_sources); rule.onNodeWithText(text(R.string.import_sources)).performClick() }
+
+    @Test fun firstStartImportEnablesDone() {
+        file.writeText(Opml.write(listOf(OpmlFeed(tagesschau().feedUrl, null, "Meine Tagesschau"), OpmlFeed("https://blog.example/feed", null, "Mein Blog"))))
+        picker.file = file
+        show()
+        waitFor(text(R.string.what_to_read))
+        import()
+        waitForSources("Meine Tagesschau", "Mein Blog")
+        waitFor(plural(R.plurals.sources_added, 2))
+        assertEquals(sources().map { it.id }, refresher.single)
+        // Counts as added here: a tap removes it again without a question.
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(isToggleable() and hasText("Mein Blog"))
+        suggestion("Mein Blog").assertIsOn().performClick()
+        waitForSources("Meine Tagesschau")
+        rule.onNodeWithText(text(R.string.done)).assertIsEnabled().performClick()
+        waitFor(text(R.string.today))
+    }
+
+    private fun openSettings() {
+        waitFor(text(R.string.today))
+        rule.onNode(hasContentDescription(text(R.string.more_options))).performClick()
+        rule.onNodeWithText(text(R.string.settings)).performClick()
+        waitFor(text(R.string.appearance))
+    }
+
+    @Test fun exportThenImportInSettings() {
+        data.source("A", data.item("Eins")); data.source("B", data.item("Zwei"))
+        file.writeText("x".repeat(5_000)) // a file that is overwritten keeps nothing of its old content
+        picker.file = file
+        show()
+        openSettings()
+        scrollTo(R.string.export_sources)
+        rule.onNodeWithText(text(R.string.export_sources)).performClick()
+        waitFor(text(R.string.export_done))
+        assertEquals(listOf("A", "B"), Opml.read(file.readBytes())!!.feeds.map { it.name })
+        assertEquals(false, "xxx" in file.readText())
+        runBlocking { data.store.removeSource(sources().first().id) }
+        import()
+        waitFor(plural(R.plurals.sources_added, 1))
+        waitFor(plural(R.plurals.sources_existing, 1))
+        waitGone(text(R.string.export_done))
+    }
+
+    @Test fun wrongFileIsExplained() {
+        file.writeBytes(byteArrayOf(-1, -40, -1, -32) + ByteArray(5_000))
+        data.source("A", data.item("Eins"))
+        picker.file = file
+        show()
+        openSettings()
+        import()
+        waitFor(text(R.string.not_a_list))
+        file.delete()
+        import()
+        waitFor(text(R.string.import_unreadable))
+    }
+
+    @Test fun phoneWithoutFilePicker() {
+        data.source("A", data.item("Eins"))
+        picker = FakePicker(installed = false)
+        show()
+        openSettings()
+        import()
+        waitFor(text(R.string.import_unreadable))
+        rule.onNodeWithText(text(R.string.export_sources)).performClick()
+        waitFor(text(R.string.export_failed))
+    }
+
+    @Test fun cancelledPickerChangesNothing() {
+        data.source("A", data.item("Eins"))
+        show()
+        openSettings()
+        import()
+        rule.waitForIdle()
+        assertEquals(1, sources().size)
+        for (id in listOf(R.string.import_unreadable, R.string.not_a_list)) assertEquals(0, rule.onAllNodesWithText(text(id)).fetchSemanticsNodes().size)
     }
 }
