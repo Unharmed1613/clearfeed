@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import eu.clearfeed.app.ui.AppScreens
@@ -17,6 +20,9 @@ import eu.clearfeed.app.ui.settings.SettingsViewModel
 import eu.clearfeed.app.ui.sources.AddSourceViewModel
 import eu.clearfeed.app.ui.sources.SourcesViewModel
 import eu.clearfeed.app.ui.sources.TransferViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val factory by lazy {
@@ -36,15 +42,21 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels { factory }
     private val transfer: TransferViewModel by viewModels { factory }
 
+    private var starting: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings, transfer)) } }
+        setContent {
+            // Otherwise the screen for the first source would flash up while the sources come back from a backup.
+            val ready by graph.backup.ready.collectAsStateWithLifecycle()
+            if (ready) ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings, transfer)) }
+        }
         // The first picture already has the chosen colours; until then the start screen stays.
         window.decorView.viewTreeObserver.let { observer ->
             observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
-                    if (settings.values.value == null) return false
+                    if (settings.values.value == null || !graph.backup.ready.value) return false
                     window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
                     return true
                 }
@@ -55,11 +67,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         graph.visible.value = true
-        list.onForeground()
+        // Before that there may be no sources to load.
+        starting = lifecycleScope.launch { graph.backup.ready.first { it }; list.onForeground() }
     }
 
     override fun onStop() {
         super.onStop()
+        starting?.cancel()
         if (isChangingConfigurations) return
         graph.visible.value = false
         list.onBackground()

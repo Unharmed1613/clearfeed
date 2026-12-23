@@ -7,10 +7,11 @@ import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 
-/** Fills the list with made-up articles: adb shell am broadcast -n eu.clearfeed.app.debug/eu.clearfeed.app.SampleDataReceiver --ei count 1000 */
+/** Fills the list with made-up articles: adb shell am broadcast -n eu.clearfeed.app.debug/eu.clearfeed.app.SampleDataReceiver --ei count 1000 --ei read 4000 */
 class SampleDataReceiver : BroadcastReceiver() {
     private val sources = listOf("Küstenpost", "Fernweh-Blog", "Gartenjahr", "Backstube", "Klangarchiv", "Werkbank")
     private val titles = listOf(
@@ -25,7 +26,8 @@ class SampleDataReceiver : BroadcastReceiver() {
         <iframe src="https://www.youtube.com/embed/abc"></iframe>"""
 
     override fun onReceive(context: Context, intent: Intent) {
-        val count = intent.getIntExtra("count", 60)
+        val read = intent.getIntExtra("read", 0)
+        val count = intent.getIntExtra("count", 60) + read
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             val now = Instant.now()
@@ -36,6 +38,8 @@ class SampleDataReceiver : BroadcastReceiver() {
                 }
                 context.graph.store.addSource("https://probe-$s.invalid/feed", null, name, ParsedFeed(name, null, items))
             }
+            // The oldest are read.
+            context.graph.store.run { unread.first().takeLast(read).forEach { markRead(it.id) } }
             pending.finish()
         }
     }
