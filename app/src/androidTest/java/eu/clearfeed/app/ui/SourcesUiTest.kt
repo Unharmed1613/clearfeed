@@ -255,7 +255,7 @@ class SourcesUiTest {
     }
 
     @Test fun exportThenImportInSettings() {
-        data.source("A", data.item("Eins")); data.source("B", data.item("Zwei"))
+        data.source("a", data.item("Eins")); data.source("b", data.item("Zwei"))
         file.writeText("x".repeat(5_000)) // a file that is overwritten keeps nothing of its old content
         picker.file = file
         show()
@@ -263,7 +263,7 @@ class SourcesUiTest {
         scrollTo(R.string.export_sources)
         rule.onNodeWithText(text(R.string.export_sources)).performClick()
         waitFor(text(R.string.export_done))
-        assertEquals(listOf("A", "B"), Opml.read(file.readBytes())!!.feeds.map { it.name })
+        assertEquals(listOf("a", "b"), Opml.read(file.readBytes())!!.feeds.map { it.name })
         assertEquals(false, "xxx" in file.readText())
         runBlocking { data.store.removeSource(sources().first().id) }
         import()
