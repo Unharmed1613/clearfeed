@@ -6,6 +6,7 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontLoadingStrategy
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,26 @@ private fun stylesOf(choice: FontChoice): ReadingStyles {
         body = TextStyle(fontFamily = text, fontSize = size, lineHeight = line),
         rowTitle = TextStyle(fontFamily = text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em),
     )
+}
+
+/** For the name of a typeface in the list of all: loaded aside, because all ten at once would hold up the screen. */
+val FontChoice.nameFamily: FontFamily get() = nameFamilies.getValue(this)
+
+@OptIn(ExperimentalTextApi::class)
+private val nameFamilies = FontChoice.entries.associateWith {
+    val file = when (it) {
+        FontChoice.INTER -> R.font.inter
+        FontChoice.ROBOTO -> R.font.roboto
+        FontChoice.OPEN_SANS -> R.font.open_sans
+        FontChoice.LEXEND_DECA -> R.font.lexend_deca
+        FontChoice.ATKINSON -> R.font.atkinson
+        FontChoice.LORA -> R.font.lora
+        FontChoice.MERRIWEATHER -> R.font.merriweather
+        FontChoice.SOURCE_SERIF -> R.font.source_serif4
+        FontChoice.LITERATA -> R.font.literata
+        FontChoice.JETBRAINS_MONO -> R.font.jetbrains_mono
+    }
+    FontFamily(Font(file, FontWeight.Normal, FontStyle.Normal, FontLoadingStrategy.Async, FontVariation.Settings(FontVariation.weight(400))))
 }
 
 private val styles = FontChoice.entries.associateWith(::stylesOf)

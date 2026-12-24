@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,7 +42,7 @@ import eu.clearfeed.app.ui.sources.TransferNoteText
 import eu.clearfeed.app.ui.sources.TransferViewModel
 import eu.clearfeed.app.ui.theme.LocalReading
 
-private val Side = Modifier.padding(horizontal = 22.dp)
+internal val Side = Modifier.padding(horizontal = 22.dp)
 
 @Composable
 fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSources: Boolean, back: () -> Unit) {
@@ -51,6 +52,8 @@ fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSou
         item("appearance") {
             Group(R.string.appearance)
             Column(Modifier.selectableGroup()) { for (choice in ThemeChoice.entries) Choice(stringResource(choice.text), choice == values.theme) { model.onTheme(choice) } }
+            SchemeChoices(values.scheme, model::onScheme)
+            FontRow(values.font, model::onFont)
             TextSizeChoice(values.textSize) { model.onTextSize(it) }
         }
         item("articles") {
@@ -78,11 +81,14 @@ private fun Quiet(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.then(Side).padding(vertical = 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
 
 @Composable
-private fun Choice(label: String, chosen: Boolean, choose: () -> Unit) = Row(
-    Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = choose).heightIn(min = 48.dp).then(Side), verticalAlignment = Alignment.CenterVertically,
+internal fun Choice(
+    label: String, chosen: Boolean, edge: Modifier = Side, family: FontFamily? = null, end: (@Composable () -> Unit)? = null, choose: () -> Unit,
+) = Row(
+    Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = choose).heightIn(min = 48.dp).then(edge), verticalAlignment = Alignment.CenterVertically,
 ) {
     RadioButton(chosen, onClick = null)
-    Text(label, Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp), fontSize = 16.sp, lineHeight = 21.sp)
+    Text(label, Modifier.weight(1f).padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), fontSize = 16.sp, fontFamily = family, lineHeight = 21.sp)
+    end?.invoke()
 }
 
 @OptIn(ExperimentalLayoutApi::class)

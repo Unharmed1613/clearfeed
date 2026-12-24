@@ -1,8 +1,11 @@
 package eu.clearfeed.app.ui
 
 import android.graphics.drawable.ColorDrawable
+import android.view.KeyEvent
 import android.view.Window
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -12,6 +15,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,9 +23,12 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -31,12 +38,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.test.platform.app.InstrumentationRegistry
 import eu.clearfeed.app.R
+import eu.clearfeed.app.data.FontChoice
 import eu.clearfeed.app.data.SchemeChoice
 import eu.clearfeed.app.data.TextSize
 import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.settings.ChosenTheme
+import eu.clearfeed.app.ui.theme.label
+import eu.clearfeed.app.ui.theme.readingStyles
 import eu.clearfeed.app.ui.theme.schemeColors
 import eu.clearfeed.app.ui.theme.sourceColor
 import kotlinx.coroutines.flow.first
@@ -157,6 +169,106 @@ class SettingsScreenTest {
         assertEquals(Color(0xFF7A5C00), link.styles!!.style!!.color)
     }
 
+    private fun scrollTo(text: String) = rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+    private fun family(text: String) = layout(text).layoutInput.style.fontFamily
+    /** A small phone with everything at double size. */
+    private fun showLargeOnSmallPhone() = rule.setContent {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+            Box(Modifier.requiredSize(360.dp, 640.dp)) { ChosenTheme(screens.models.settings) { screens.Content() } }
+        }
+    }
+
+    @Test fun schemeChangesAtOnce() {
+        data.source("A", data.item("Eins", 1))
+        runBlocking { screens.settings.setTheme(ThemeChoice.LIGHT) }
+        var primary = Color.Unspecified
+        var surface = Color.Unspecified
+        rule.setContent { ChosenTheme(screens.models.settings) { primary = MaterialTheme.colorScheme.primary; surface = MaterialTheme.colorScheme.surface; screens.Content() } }
+        openSettings()
+        scrollTo(text(R.string.scheme_sage))
+        rule.onNodeWithText(text(R.string.scheme_sage)).performClick()
+        rule.waitUntil(5_000) { primary == Color(0xFF48705B) }
+        assertEquals(Color.White, surface)
+        rule.onNodeWithText(text(R.string.scheme_sage)).assertIsSelected()
+        assertEquals(SchemeChoice.SAGE, values().scheme)
+    }
+
+    @Test fun fontChangesSampleAndArticle() {
+        data.source("A", data.item("Eins", 1, "<p>$body</p>"))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openSettings()
+        scrollTo(text(R.string.font))
+        rule.onNodeWithText(text(R.string.font)).performClick()
+        waitFor("Lora")
+        rule.onNodeWithText("Lora").performClick()
+        val lora = readingStyles(FontChoice.LORA).body.fontFamily
+        rule.waitUntil(5_000) { nodes(text(R.string.cancel)).isEmpty() && values().font == FontChoice.LORA }
+        scrollTo(text(R.string.text_sample))
+        rule.waitUntil(5_000) { family(text(R.string.text_sample)) == lora }
+        rule.onNode(hasContentDescription(text(R.string.back))).performClick()
+        openArticle()
+        assertEquals(lora, family(body))
+    }
+
+    @Test fun fontDialogCancels() {
+        data.source("A", data.item("Eins", 1))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openSettings()
+        scrollTo(text(R.string.font))
+        rule.onNodeWithText(text(R.string.font)).performClick()
+        waitFor("Lora")
+        rule.onNodeWithText(text(R.string.cancel)).performClick()
+        rule.waitUntil(5_000) { nodes("Lora").isEmpty() }
+        rule.onNodeWithText(text(R.string.font)).performClick()
+        waitFor("Lora")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        rule.waitUntil(5_000) { nodes("Lora").isEmpty() }
+        assertEquals(FontChoice.INTER, values().font)
+    }
+
+    @Test fun everyFontCanBeReachedAt200Percent() {
+        data.source("A", data.item("Eins", 1))
+        showLargeOnSmallPhone()
+        openSettings()
+        scrollTo(text(R.string.font))
+        rule.onNodeWithText(text(R.string.font)).performClick()
+        rule.waitUntil(5_000) { nodes(text(R.string.cancel)).isNotEmpty() }
+        val list = rule.onNode(hasScrollToNodeAction() and hasAnyAncestor(isDialog()))
+        for (font in FontChoice.entries) {
+            list.performScrollToNode(hasText(font.label))
+            val name = rule.onNode(hasText(font.label) and hasAnyAncestor(isDialog()) and isSelectable())
+            name.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            val found = mutableListOf<TextLayoutResult>()
+            val get = rule.onNode(hasText(font.label) and hasAnyAncestor(isDialog()) and hasAnyAncestor(isSelectable()), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+            rule.runOnUiThread { get.action!!(found) }
+            assertFalse(font.label, found.single().hasVisualOverflow)
+        }
+        rule.onNodeWithText(text(R.string.cancel)).assertIsDisplayed()
+    }
+
+    @Test fun schemeRowsFitAt200Percent() {
+        data.source("A", data.item("Eins", 1))
+        showLargeOnSmallPhone()
+        openSettings()
+        for (name in listOf(R.string.scheme_blue, R.string.scheme_graphite, R.string.scheme_oled, R.string.scheme_sage, R.string.scheme_sand, R.string.scheme_pear)) {
+            scrollTo(text(name))
+            rule.onNodeWithText(text(name)).assertHeightIsAtLeast(48.dp)
+            assertFalse(text(name), layout(text(name)).hasVisualOverflow)
+        }
+    }
+
+    @Test fun fullStorageKeepsTheOldScheme() {
+        data.source("A", data.item("Eins", 1))
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        openSettings()
+        screens.preferences.full = true
+        scrollTo(text(R.string.scheme_pear))
+        rule.onNodeWithText(text(R.string.scheme_pear)).performClick()
+        waitFor(text(R.string.storage_full))
+        rule.onNodeWithText(text(R.string.scheme_blue)).assertIsSelected()
+        assertEquals(SchemeChoice.BLUE, values().scheme)
+    }
+
     @Test fun textSizeChangesArticleOnly() {
         data.source("A", data.item("Eins", 1, "<p>$body</p>"))
         rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
@@ -216,6 +328,7 @@ class SettingsScreenTest {
         data.source("A", data.item("Eins", 1), data.item("Anzeige: Schuhe", 2))
         rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
         openSettings()
+        scrollTo(text(R.string.hide_ads))
         rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).assertIsOn().performClick()
         rule.waitUntil(5_000) { !values().hideAds }
         rule.waitForIdle()
@@ -240,6 +353,7 @@ class SettingsScreenTest {
         openSettings()
         screens.preferences.full = true
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.export_sources)))
+        scrollTo(text(R.string.hide_ads))
         rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).performClick()
         waitFor(text(R.string.storage_full))
         rule.onNodeWithText(text(R.string.storage_full)).assertIsDisplayed()
