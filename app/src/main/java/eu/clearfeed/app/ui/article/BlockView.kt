@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -55,7 +54,7 @@ import eu.clearfeed.app.core.article.Block
 import eu.clearfeed.app.core.article.RichText
 import eu.clearfeed.app.core.article.Span
 import eu.clearfeed.app.ui.SectionTitle
-import eu.clearfeed.app.ui.theme.LocalDarkTheme
+import eu.clearfeed.app.ui.theme.LocalScheme
 import eu.clearfeed.app.ui.theme.Plain
 
 val ArticleEdge = 26.dp
@@ -66,7 +65,7 @@ private const val ICON_PX = 300
 
 @Composable
 fun BlockView(block: Block, open: (String) -> Unit) {
-    val ink = if (LocalDarkTheme.current) Color.White else Color(0xFF24445C)
+    val ink = LocalScheme.current.ink
     val edge = Modifier.padding(horizontal = ArticleEdge)
     when (block) {
         is Block.Heading -> Text(block.text.annotated(open), edge.padding(top = 26.dp).semantics { heading() }, style = SectionTitle)

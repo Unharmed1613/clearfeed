@@ -27,7 +27,10 @@ enum class TextSize(val factor: Float) {
     val larger: TextSize? get() = entries.getOrNull(ordinal + 1)
 }
 
-data class SettingsValues(val theme: ThemeChoice = ThemeChoice.SYSTEM, val textSize: TextSize = TextSize.NORMAL, val hideAds: Boolean = true)
+data class SettingsValues(
+    val theme: ThemeChoice = ThemeChoice.SYSTEM, val textSize: TextSize = TextSize.NORMAL, val hideAds: Boolean = true,
+    val scheme: SchemeChoice = SchemeChoice.BLUE,
+)
 
 /** What the user has chosen. Whatever cannot be read falls back to the default. */
 class Settings(private val store: DataStore<Preferences>) {
@@ -36,12 +39,14 @@ class Settings(private val store: DataStore<Preferences>) {
             theme = ThemeChoice.entries.find { it.name == stored[THEME] } ?: ThemeChoice.SYSTEM,
             textSize = TextSize.entries.find { it.name == stored[TEXT_SIZE] } ?: TextSize.NORMAL,
             hideAds = stored[HIDE_ADS] ?: true,
+            scheme = SchemeChoice.entries.find { it.name == stored[SCHEME] } ?: SchemeChoice.BLUE,
         )
     }.distinctUntilChanged()
 
     suspend fun setTheme(value: ThemeChoice) { store.edit { it[THEME] = value.name } }
     suspend fun setTextSize(value: TextSize) { store.edit { it[TEXT_SIZE] = value.name } }
     suspend fun setHideAds(value: Boolean) { store.edit { it[HIDE_ADS] = value } }
+    suspend fun setScheme(value: SchemeChoice) { store.edit { it[SCHEME] = value.name } }
 
     companion object {
         /** Also the name of the file, which the rules for the backup mention. */
@@ -50,5 +55,6 @@ class Settings(private val store: DataStore<Preferences>) {
         private val THEME = stringPreferencesKey("theme")
         private val TEXT_SIZE = stringPreferencesKey("textSize")
         private val HIDE_ADS = booleanPreferencesKey("hideAds")
+        private val SCHEME = stringPreferencesKey("scheme")
     }
 }

@@ -14,26 +14,27 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.theme.ClearfeedTheme
-import eu.clearfeed.app.ui.theme.DarkColors
-import eu.clearfeed.app.ui.theme.LightColors
+import eu.clearfeed.app.ui.theme.schemeColors
 
-/** Light or dark as the user chose, down to clock and battery. Shows nothing until the choice is known, so that nothing changes colour. */
+/** The colour scheme, light or dark, as the user chose, down to clock and battery. Shows nothing until the choice is known, so that nothing changes colour. */
 @Composable
 fun ChosenTheme(settings: SettingsViewModel, content: @Composable () -> Unit) {
     val values by settings.values.collectAsStateWithLifecycle()
-    val dark = when ((values ?: return).theme) {
+    val chosen = values ?: return
+    val dark = when (chosen.theme) {
         ThemeChoice.SYSTEM -> isSystemInDarkTheme()
         ThemeChoice.LIGHT -> false
         ThemeChoice.DARK -> true
     }
     val activity = LocalActivity.current as? ComponentActivity
-    DisposableEffect(activity, dark) {
+    val ground = schemeColors(chosen.scheme, dark).material.surface
+    DisposableEffect(activity, dark, ground) {
         activity?.enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }, SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark })
         // Shines through while the keyboard moves or the phone turns.
-        activity?.window?.setBackgroundDrawable((if (dark) DarkColors else LightColors).surface.toArgb().toDrawable())
+        activity?.window?.setBackgroundDrawable(ground.toArgb().toDrawable())
         onDispose {}
     }
-    ClearfeedTheme(dark, content)
+    ClearfeedTheme(dark, chosen.scheme, content)
 }
 
 /** Behind the three buttons of older phones, the values Android uses itself. */

@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,6 +59,7 @@ import eu.clearfeed.app.R
 import eu.clearfeed.app.ui.BottomArea
 import eu.clearfeed.app.ui.ContentWidth
 import eu.clearfeed.app.ui.IconAction
+import eu.clearfeed.app.ui.MainButton
 import eu.clearfeed.app.ui.ScreenTitle
 import eu.clearfeed.app.ui.SectionTitle
 import eu.clearfeed.app.ui.moment
@@ -116,7 +116,7 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
             // Keeps its number while fading out.
             var shown by remember { mutableIntStateOf(ui.waiting) }
             if (ui.waiting > 0) shown = ui.waiting
-            Button({ scope.launch { list.scrollToItem(0) } }, Modifier.heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            MainButton({ scope.launch { list.scrollToItem(0) } }, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(pluralStringResource(R.plurals.waiting, shown, shown))
             }
         }
@@ -125,7 +125,7 @@ private fun ListScreen(ui: ListUi, model: ListViewModel, openArticle: (Long) -> 
             if (ui.storageFull) StorageFullBar(model::onStorageFullExpired)
             ui.undo?.let { UndoBar(it, model::onUndo, expired = { model.onUndoExpired(it) }) }
             if (ui.count > 0) {
-                Button({ model.onAllRead(ui.count, ui.horizonId) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mark_all_read)) }
+                MainButton({ model.onAllRead(ui.count, ui.horizonId) }) { Text(stringResource(R.string.mark_all_read)) }
             }
         }
     }

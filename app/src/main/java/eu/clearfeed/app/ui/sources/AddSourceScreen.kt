@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +56,7 @@ import eu.clearfeed.app.sources.FeedLink
 import eu.clearfeed.app.sources.FeedPreview
 import eu.clearfeed.app.sources.FindResult
 import eu.clearfeed.app.ui.IconAction
+import eu.clearfeed.app.ui.MainButton
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.SectionTitle
 import eu.clearfeed.app.ui.monthYear
@@ -73,7 +73,7 @@ fun AddSourceScreen(model: AddSourceViewModel, transfer: TransferViewModel, back
     val german = LocalConfiguration.current.locales[0].language == "de"
     val feedUrls = sources.map { it.feedUrl }.toSet()
 
-    Page(stringResource(R.string.what_to_read), back, bottom = { Button(done, Modifier.heightIn(min = 48.dp), enabled = sources.isNotEmpty()) { Text(stringResource(R.string.done)) } }) {
+    Page(stringResource(R.string.what_to_read), back, bottom = { MainButton(done, enabled = sources.isNotEmpty()) { Text(stringResource(R.string.done)) } }) {
         item("address") { AddressField(input, { input = it; model.onInputChanged() }, find = { model.find(input) }) }
         if (storageFull) item("full") { StorageFull() }
         item("result") {
@@ -166,7 +166,7 @@ private fun Preview(preview: FeedPreview, exists: Boolean, add: () -> Unit) {
                 ?: if (preview.newest.isEmpty()) stringResource(R.string.empty_feed) else null
             note?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error, fontSize = 14.sp, lineHeight = 19.sp) }
             if (exists) Text(stringResource(R.string.already_added), Modifier.padding(top = 14.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            else Button(add, Modifier.padding(top = 14.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.add)) }
+            else MainButton(add, Modifier.padding(top = 14.dp)) { Text(stringResource(R.string.add)) }
         }
     }
 }

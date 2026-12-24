@@ -6,11 +6,9 @@ import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -49,6 +47,7 @@ import eu.clearfeed.app.data.TextSize
 import eu.clearfeed.app.net.PageProblem
 import eu.clearfeed.app.net.PageSource
 import eu.clearfeed.app.ui.IconAction
+import eu.clearfeed.app.ui.MainButton
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.moment
 import eu.clearfeed.app.ui.settings.TextScale
@@ -95,7 +94,7 @@ fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, textSize: TextS
                     scope.launch { if (!done.await()) { marked = !wanted; messages.showSnackbar(storageFull) } }
                 }
             },
-            bottom = url?.let { { Button({ browse(it) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(if (article.fullText == FullText.Limited) R.string.continue_at_publisher else R.string.open_in_browser)) } } },
+            bottom = url?.let { { MainButton({ browse(it) }) { Text(stringResource(if (article.fullText == FullText.Limited) R.string.continue_at_publisher else R.string.open_in_browser)) } } },
         ) {
             if (state == ArticleState.Gone) item { Text(stringResource(R.string.article_gone), Modifier.padding(horizontal = ArticleEdge, vertical = 16.dp)) }
             if (article == null) return@Page

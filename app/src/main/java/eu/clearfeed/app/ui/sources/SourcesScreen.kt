@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.clearfeed.app.R
 import eu.clearfeed.app.data.LoadError
 import eu.clearfeed.app.data.Source
+import eu.clearfeed.app.ui.MainButton
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.SourceSquare
 import eu.clearfeed.app.ui.moment
@@ -50,7 +50,7 @@ fun SourcesScreen(model: SourcesViewModel, add: () -> Unit, back: () -> Unit) {
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    Page(stringResource(R.string.sources), back, bottom = { Button(add, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.add_source)) } }) {
+    Page(stringResource(R.string.sources), back, bottom = { MainButton(add) { Text(stringResource(R.string.add_source)) } }) {
         if (storageFull) item("full") { StorageFull() }
         val known = sources.orEmpty()
         if (known.isEmpty()) item { Text(stringResource(R.string.no_sources), Modifier.padding(horizontal = 22.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }

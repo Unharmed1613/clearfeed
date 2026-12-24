@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import eu.clearfeed.app.R
+import eu.clearfeed.app.data.SchemeChoice
 
 /** The small squares that mark a source, the only coloured thing in the app: first for the light theme, second for the dark one. */
 private val sourceColors = listOf(
@@ -63,7 +64,13 @@ private val InterTypography = Typography().run {
 /** What the app shows, which need not be what the phone shows. */
 val LocalDarkTheme = staticCompositionLocalOf { false }
 
+/** The colours of the chosen scheme that Material does not know. */
+val LocalScheme = staticCompositionLocalOf { schemeColors(SchemeChoice.BLUE, dark = false) }
+
 @Composable
-fun ClearfeedTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) = CompositionLocalProvider(LocalDarkTheme provides dark) {
-    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, typography = InterTypography, content = content)
+fun ClearfeedTheme(dark: Boolean = isSystemInDarkTheme(), scheme: SchemeChoice = SchemeChoice.BLUE, content: @Composable () -> Unit) {
+    val colors = schemeColors(scheme, dark)
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalScheme provides colors) {
+        MaterialTheme(colorScheme = colors.material, typography = InterTypography, content = content)
+    }
 }

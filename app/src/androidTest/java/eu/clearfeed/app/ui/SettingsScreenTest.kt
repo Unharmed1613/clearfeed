@@ -1,11 +1,13 @@
 package eu.clearfeed.app.ui
 
+import android.graphics.drawable.ColorDrawable
 import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -31,9 +33,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import eu.clearfeed.app.R
+import eu.clearfeed.app.data.SchemeChoice
 import eu.clearfeed.app.data.TextSize
 import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.settings.ChosenTheme
+import eu.clearfeed.app.ui.theme.schemeColors
 import eu.clearfeed.app.ui.theme.sourceColor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -108,6 +112,49 @@ class SettingsScreenTest {
         rule.waitUntil(5_000) { surface == Color.White }
         waitFor(text(R.string.appearance))
         assertEquals(ThemeChoice.LIGHT, values().theme)
+    }
+
+    @Test fun schemeReachesWindowAndArticle() {
+        data.source("A", data.item("Eins", 1, "<p>$body</p>"))
+        runBlocking { screens.settings.setTheme(ThemeChoice.DARK); screens.settings.setScheme(SchemeChoice.SAND) }
+        var surface = Color.Unspecified
+        lateinit var window: Window
+        rule.setContent { ChosenTheme(screens.models.settings) { surface = MaterialTheme.colorScheme.surface; window = LocalActivity.current!!.window; screens.Content() } }
+        openArticle()
+        val sand = schemeColors(SchemeChoice.SAND, dark = true)
+        assertEquals(sand.material.surface, surface)
+        assertEquals(sand.ink, layout(body).layoutInput.style.color)
+        rule.runOnUiThread {
+            assertEquals(surface.toArgb(), (window.decorView.background as ColorDrawable).color)
+            assertFalse(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
+        }
+        // Also when only the scheme changes.
+        runBlocking { screens.settings.setScheme(SchemeChoice.SAGE) }
+        rule.waitUntil(5_000) { surface == schemeColors(SchemeChoice.SAGE, dark = true).material.surface }
+        rule.runOnIdle { assertEquals(surface.toArgb(), (window.decorView.background as ColorDrawable).color) }
+    }
+
+    @Test fun firstPictureHasTheChosenScheme() {
+        data.source("A", data.item("Eins", 1))
+        runBlocking { screens.settings.setTheme(ThemeChoice.DARK); screens.settings.setScheme(SchemeChoice.SAND) }
+        val seen = mutableSetOf<Color>()
+        rule.setContent { ChosenTheme(screens.models.settings) { seen += MaterialTheme.colorScheme.surface; screens.Content() } }
+        waitFor("Eins")
+        assertEquals(setOf(Color(0xFF221D17)), seen)
+    }
+
+    /** Yellow would not be readable as text. */
+    @Test fun mainButtonIsYellowAndLinksAreNot() {
+        data.source("A", data.item("Eins", 1, "<p>Der <a href=\"https://b.example/\">Link</a></p>"))
+        runBlocking { screens.settings.setTheme(ThemeChoice.LIGHT); screens.settings.setScheme(SchemeChoice.PEAR) }
+        rule.setContent { ChosenTheme(screens.models.settings) { screens.Content() } }
+        waitFor("Eins")
+        rule.onNodeWithText("Eins").performClick()
+        waitFor("Der Link")
+        val button = rule.onNodeWithText(text(R.string.open_in_browser)).captureToImage().toPixelMap()
+        assertEquals(Color(0xFFF2C12E), button[button.height / 2, button.height / 4])
+        val link = layout("Der Link").layoutInput.text.let { it.getLinkAnnotations(0, it.length) }.single().item
+        assertEquals(Color(0xFF7A5C00), link.styles!!.style!!.color)
     }
 
     @Test fun textSizeChangesArticleOnly() {
