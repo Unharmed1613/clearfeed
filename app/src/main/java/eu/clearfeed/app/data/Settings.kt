@@ -18,6 +18,9 @@ enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 /** The colour schemes of clearnotes. */
 enum class SchemeChoice { BLUE, GRAPHITE, OLED, SAGE, SAND, PEAR }
 
+/** For articles and headlines; the rest of the app is always in Inter. */
+enum class FontChoice { INTER, ROBOTO, OPEN_SANS, LEXEND_DECA, ATKINSON, LORA, MERRIWEATHER, SOURCE_SERIF, LITERATA, JETBRAINS_MONO }
+
 /** How large the text of an article is, on top of the setting of the phone. */
 enum class TextSize(val factor: Float) {
     SMALL(0.9f), NORMAL(1f), LARGE(1.15f), LARGER(1.3f), LARGEST(1.5f);
@@ -29,7 +32,7 @@ enum class TextSize(val factor: Float) {
 
 data class SettingsValues(
     val theme: ThemeChoice = ThemeChoice.SYSTEM, val textSize: TextSize = TextSize.NORMAL, val hideAds: Boolean = true,
-    val scheme: SchemeChoice = SchemeChoice.BLUE,
+    val scheme: SchemeChoice = SchemeChoice.BLUE, val font: FontChoice = FontChoice.INTER,
 )
 
 /** What the user has chosen. Whatever cannot be read falls back to the default. */
@@ -40,6 +43,7 @@ class Settings(private val store: DataStore<Preferences>) {
             textSize = TextSize.entries.find { it.name == stored[TEXT_SIZE] } ?: TextSize.NORMAL,
             hideAds = stored[HIDE_ADS] ?: true,
             scheme = SchemeChoice.entries.find { it.name == stored[SCHEME] } ?: SchemeChoice.BLUE,
+            font = FontChoice.entries.find { it.name == stored[FONT] } ?: FontChoice.INTER,
         )
     }.distinctUntilChanged()
 
@@ -47,6 +51,7 @@ class Settings(private val store: DataStore<Preferences>) {
     suspend fun setTextSize(value: TextSize) { store.edit { it[TEXT_SIZE] = value.name } }
     suspend fun setHideAds(value: Boolean) { store.edit { it[HIDE_ADS] = value } }
     suspend fun setScheme(value: SchemeChoice) { store.edit { it[SCHEME] = value.name } }
+    suspend fun setFont(value: FontChoice) { store.edit { it[FONT] = value.name } }
 
     companion object {
         /** Also the name of the file, which the rules for the backup mention. */
@@ -56,5 +61,6 @@ class Settings(private val store: DataStore<Preferences>) {
         private val TEXT_SIZE = stringPreferencesKey("textSize")
         private val HIDE_ADS = booleanPreferencesKey("hideAds")
         private val SCHEME = stringPreferencesKey("scheme")
+        private val FONT = stringPreferencesKey("font")
     }
 }

@@ -39,7 +39,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -53,12 +52,10 @@ import eu.clearfeed.app.R
 import eu.clearfeed.app.core.article.Block
 import eu.clearfeed.app.core.article.RichText
 import eu.clearfeed.app.core.article.Span
-import eu.clearfeed.app.ui.SectionTitle
+import eu.clearfeed.app.ui.theme.LocalReading
 import eu.clearfeed.app.ui.theme.LocalScheme
-import eu.clearfeed.app.ui.theme.Plain
 
 val ArticleEdge = 26.dp
-internal val Body = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 1.65.em)
 
 /** Smaller pictures are icons and keep their size. */
 private const val ICON_PX = 300
@@ -66,17 +63,18 @@ private const val ICON_PX = 300
 @Composable
 fun BlockView(block: Block, open: (String) -> Unit) {
     val ink = LocalScheme.current.ink
+    val reading = LocalReading.current
     val edge = Modifier.padding(horizontal = ArticleEdge)
     when (block) {
-        is Block.Heading -> Text(block.text.annotated(open), edge.padding(top = 26.dp).semantics { heading() }, style = SectionTitle)
-        is Block.Paragraph -> Text(block.text.annotated(open), edge.padding(top = 16.dp), ink, style = Body)
+        is Block.Heading -> Text(block.text.annotated(open), edge.padding(top = 26.dp).semantics { heading() }, style = reading.heading)
+        is Block.Paragraph -> Text(block.text.annotated(open), edge.padding(top = 16.dp), ink, style = reading.body)
         is Block.ListItem -> Row(edge.padding(start = 20.dp * minOf(block.depth, 4), top = 8.dp)) {
-            Text(block.number?.let { "$it." } ?: "•", Modifier.widthIn(min = 22.dp).padding(end = 6.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = Body)
-            Text(block.text.annotated(open), color = ink, style = Body)
+            Text(block.number?.let { "$it." } ?: "•", Modifier.widthIn(min = 22.dp).padding(end = 6.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = reading.body)
+            Text(block.text.annotated(open), color = ink, style = reading.body)
         }
         is Block.Quote -> Row(edge.padding(top = 16.dp).height(IntrinsicSize.Min)) {
             Spacer(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant))
-            Text(block.text.annotated(open), Modifier.padding(start = 16.dp), ink, style = Body)
+            Text(block.text.annotated(open), Modifier.padding(start = 16.dp), ink, style = reading.body)
         }
         is Block.Code -> Box(edge.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState())) {
             Text(block.text, Modifier.padding(14.dp), ink, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)

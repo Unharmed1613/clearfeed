@@ -49,17 +49,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import eu.clearfeed.app.R
 import eu.clearfeed.app.data.ListItem
 import eu.clearfeed.app.ui.SectionTitle
 import eu.clearfeed.app.ui.SourceSquare
 import eu.clearfeed.app.ui.date
+import eu.clearfeed.app.ui.theme.LocalReading
 import eu.clearfeed.app.ui.theme.Plain
 import eu.clearfeed.app.ui.time
 import kotlin.math.abs
@@ -70,7 +69,6 @@ import kotlinx.coroutines.launch
 
 internal val Edge = 22.dp
 private val Meta = TextStyle(fontFamily = Plain, fontSize = 12.sp, lineHeight = 16.sp)
-private val Title = TextStyle(fontFamily = Plain, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
 private const val BAR_MS = 5_000L
 
 /** Quick, because the next swipe may already be on its way to the row that moves up. */
@@ -117,7 +115,7 @@ internal fun ArticleRow(item: ListItem, time: String, action: RowAction, modifie
                 Text(time, style = Meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(
-                item.title, Modifier.padding(top = 3.dp), style = Title, color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                item.title, Modifier.padding(top = 3.dp), style = LocalReading.current.rowTitle, color = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
             DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text(label) }, { menu = false; act() }) }

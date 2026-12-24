@@ -34,7 +34,7 @@ fun ChosenTheme(settings: SettingsViewModel, content: @Composable () -> Unit) {
         activity?.window?.setBackgroundDrawable(ground.toArgb().toDrawable())
         onDispose {}
     }
-    ClearfeedTheme(dark, chosen.scheme, content)
+    ClearfeedTheme(dark, chosen.scheme, chosen.font, content)
 }
 
 /** Behind the three buttons of older phones, the values Android uses itself. */

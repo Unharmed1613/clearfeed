@@ -28,7 +28,7 @@ class SettingsTest {
     @After fun close() = runBlocking { restart(); folder.deleteRecursively(); Unit }
 
     @Test fun defaults() = runBlocking {
-        assertEquals(SettingsValues(ThemeChoice.SYSTEM, TextSize.NORMAL, hideAds = true, SchemeChoice.BLUE), Settings(data()).values.first())
+        assertEquals(SettingsValues(ThemeChoice.SYSTEM, TextSize.NORMAL, hideAds = true, SchemeChoice.BLUE, FontChoice.INTER), Settings(data()).values.first())
     }
 
     @Test fun valuesSurviveRestart() = runBlocking {
@@ -37,13 +37,14 @@ class SettingsTest {
         before.setTextSize(TextSize.LARGER)
         before.setHideAds(false)
         before.setScheme(SchemeChoice.SAND)
+        before.setFont(FontChoice.LORA)
         restart()
-        assertEquals(SettingsValues(ThemeChoice.DARK, TextSize.LARGER, hideAds = false, SchemeChoice.SAND), Settings(data()).values.first())
+        assertEquals(SettingsValues(ThemeChoice.DARK, TextSize.LARGER, hideAds = false, SchemeChoice.SAND, FontChoice.LORA), Settings(data()).values.first())
     }
 
     @Test fun unknownValueFallsBack() = runBlocking {
         val data = data()
-        data.edit { it[stringPreferencesKey("theme")] = "PURPLE"; it[stringPreferencesKey("textSize")] = "HUGE"; it[stringPreferencesKey("scheme")] = "PURPLE" }
+        data.edit { it[stringPreferencesKey("theme")] = "PURPLE"; it[stringPreferencesKey("textSize")] = "HUGE"; it[stringPreferencesKey("scheme")] = "PURPLE"; it[stringPreferencesKey("font")] = "COMIC" }
         assertEquals(SettingsValues(), Settings(data).values.first())
     }
 

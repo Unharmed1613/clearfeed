@@ -2,6 +2,7 @@ package eu.clearfeed.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eu.clearfeed.app.data.FontChoice
 import eu.clearfeed.app.data.SchemeChoice
 import eu.clearfeed.app.data.Settings
 import eu.clearfeed.app.data.SettingsValues
@@ -25,6 +26,7 @@ class SettingsViewModel(private val settings: Settings) : ViewModel() {
     fun onTextSize(value: TextSize): Deferred<Boolean> = write { settings.setTextSize(value) }
     fun onHideAds(value: Boolean) { write { settings.setHideAds(value) } }
     fun onScheme(value: SchemeChoice) { write { settings.setScheme(value) } }
+    fun onFont(value: FontChoice) { write { settings.setFont(value) } }
 
     /** The last change could not be saved. */
     private val _storageFull = MutableStateFlow(false)

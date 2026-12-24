@@ -33,10 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,11 +49,9 @@ import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.moment
 import eu.clearfeed.app.ui.settings.TextScale
 import eu.clearfeed.app.ui.settings.TextSizeMenu
-import eu.clearfeed.app.ui.theme.Display
+import eu.clearfeed.app.ui.theme.LocalReading
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
-
-private val Headline = TextStyle(fontFamily = Display, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.025).em)
 
 @Composable
 fun ArticleScreen(store: FeedStore, pages: PageSource, id: Long, textSize: TextSize, changeTextSize: (TextSize) -> Deferred<Boolean>, back: () -> Unit) {
@@ -137,7 +132,7 @@ private fun Head(context: Context, article: ArticleUi) {
         "${article.sourceName}, ${context.moment(article.sortAt)}", Modifier.padding(start = ArticleEdge, end = ArticleEdge, top = 12.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp,
     )
-    Text(article.title, Modifier.padding(start = ArticleEdge, end = ArticleEdge, top = 10.dp, bottom = 4.dp).semantics { heading() }, style = Headline)
+    Text(article.title, Modifier.padding(start = ArticleEdge, end = ArticleEdge, top = 10.dp, bottom = 4.dp).semantics { heading() }, style = LocalReading.current.headline)
 }
 
 @Composable

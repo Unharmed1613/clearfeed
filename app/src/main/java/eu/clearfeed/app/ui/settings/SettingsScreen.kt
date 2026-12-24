@@ -34,12 +34,12 @@ import eu.clearfeed.app.data.TextSize
 import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.SectionTitle
-import eu.clearfeed.app.ui.article.Body
 import eu.clearfeed.app.ui.list.StorageFullBar
 import eu.clearfeed.app.ui.sources.ExportButton
 import eu.clearfeed.app.ui.sources.ImportButton
 import eu.clearfeed.app.ui.sources.TransferNoteText
 import eu.clearfeed.app.ui.sources.TransferViewModel
+import eu.clearfeed.app.ui.theme.LocalReading
 
 private val Side = Modifier.padding(horizontal = 22.dp)
 
@@ -89,7 +89,7 @@ private fun Choice(label: String, chosen: Boolean, choose: () -> Unit) = Row(
 @Composable
 private fun TextSizeChoice(size: TextSize, change: (TextSize) -> Unit) = Column(Side.padding(top = 16.dp)) {
     Text(stringResource(R.string.text_size_in_articles), fontSize = 16.sp, lineHeight = 21.sp)
-    TextScale(size) { Text(stringResource(R.string.text_sample), Modifier.padding(top = 8.dp, bottom = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = Body) }
+    TextScale(size) { Text(stringResource(R.string.text_sample), Modifier.padding(top = 8.dp, bottom = 12.dp), MaterialTheme.colorScheme.onSurfaceVariant, style = LocalReading.current.body) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton({ size.smaller?.let(change) }, Modifier.heightIn(min = 48.dp), enabled = size.smaller != null) { Text(stringResource(R.string.smaller)) }
         OutlinedButton({ size.larger?.let(change) }, Modifier.heightIn(min = 48.dp), enabled = size.larger != null) { Text(stringResource(R.string.larger)) }

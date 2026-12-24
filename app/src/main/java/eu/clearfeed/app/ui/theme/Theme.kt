@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import eu.clearfeed.app.R
+import eu.clearfeed.app.data.FontChoice
 import eu.clearfeed.app.data.SchemeChoice
 
 /** The small squares that mark a source, the only coloured thing in the app: first for the light theme, second for the dark one. */
@@ -68,9 +69,11 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 val LocalScheme = staticCompositionLocalOf { schemeColors(SchemeChoice.BLUE, dark = false) }
 
 @Composable
-fun ClearfeedTheme(dark: Boolean = isSystemInDarkTheme(), scheme: SchemeChoice = SchemeChoice.BLUE, content: @Composable () -> Unit) {
+fun ClearfeedTheme(
+    dark: Boolean = isSystemInDarkTheme(), scheme: SchemeChoice = SchemeChoice.BLUE, font: FontChoice = FontChoice.INTER, content: @Composable () -> Unit,
+) {
     val colors = schemeColors(scheme, dark)
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalScheme provides colors) {
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalScheme provides colors, LocalReading provides readingStyles(font)) {
         MaterialTheme(colorScheme = colors.material, typography = InterTypography, content = content)
     }
 }
