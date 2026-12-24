@@ -15,6 +15,9 @@ import java.io.IOException
 
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
 
+/** The colour schemes of clearnotes. */
+enum class SchemeChoice { BLUE, GRAPHITE, OLED, SAGE, SAND, PEAR }
+
 /** How large the text of an article is, on top of the setting of the phone. */
 enum class TextSize(val factor: Float) {
     SMALL(0.9f), NORMAL(1f), LARGE(1.15f), LARGER(1.3f), LARGEST(1.5f);
