@@ -129,4 +129,42 @@
         <item quantity="one">%d ließ sich nicht übernehmen</item>
         <item quantity="other">%d ließen sich nicht übernehmen</item>
     </plurals>
+
+    <string name="backup">Sicherung</string>
+    <string name="backup_row_note">Als Datei, über Google oder in der eigenen Cloud</string>
+    <string name="open_backup_screen">Sicherung einrichten</string>
+    <string name="backup_about">Eine Sicherung enthält deine Quellen und Einstellungen, keine Beiträge. Beim Wiederherstellen kommen fehlende Quellen dazu, entfernt wird nichts.</string>
+    <string name="backup_file">Sicherungsdatei</string>
+    <string name="save_backup">Datei speichern</string>
+    <string name="open_backup">Aus Datei wiederherstellen</string>
+    <string name="google_backup">Google-Backup</string>
+    <string name="google_backup_switch">Über Google sichern</string>
+    <string name="google_backup_note">Android legt die Sicherung in dein Google-Konto und holt sie zurück, wenn du clearfeed neu installierst. Dafür muss die Sicherung in den Einstellungen des Handys an sein. Schaltest du das hier aus, bleibt schon Gesichertes dort, bis du es bei Google löschst.</string>
+    <string name="cloud">Eigene Cloud</string>
+    <string name="cloud_note">clearfeed legt Sicherungen im Ordner „clearfeed“ beim gewählten Dienst ab, direkt von deinem Handy aus. Die Datei ist nicht verschlüsselt.</string>
+    <string name="koofr_note">Koofr kann nur Zugriff auf alle Dateien erlauben. clearfeed nutzt davon nur den eigenen Ordner.</string>
+    <string name="connect">%s verbinden</string>
+    <string name="connected">Verbunden mit %s</string>
+    <string name="connect_again">Neu verbinden</string>
+    <string name="disconnect">Trennen</string>
+    <string name="last_backup">Zuletzt gesichert: %s</string>
+    <string name="no_backup_yet">Von diesem Handy noch nichts gesichert</string>
+    <string name="last_backup_failed">Die letzte Sicherung hat nicht geklappt. %s</string>
+    <string name="back_up_now">Jetzt sichern</string>
+    <string name="restore">Wiederherstellen</string>
+    <string name="restore_backup">Sicherung wiederherstellen</string>
+    <string name="daily_note">Beim Öffnen sichert die App höchstens einmal am Tag, wenn sich etwas geändert hat. Die neuesten %d Sicherungen bleiben erhalten.</string>
+    <string name="which_backup">Welche Sicherung?</string>
+    <string name="restore_note">Fehlende Quellen kommen dazu, deine Einstellungen werden ersetzt.</string>
+    <string name="one_moment">Einen Moment</string>
+    <string name="backup_saved">Sicherung gespeichert</string>
+    <string name="restored">Sicherung wiederhergestellt.</string>
+    <string name="nothing_in_cloud">Dort liegt noch keine Sicherung.</string>
+    <string name="not_connected">Der Dienst wurde nicht verbunden.</string>
+    <string name="not_a_backup">Das ist keine Sicherung von clearfeed.</string>
+    <string name="backup_too_new">Diese Sicherung stammt aus einer neueren Version. Aktualisiere zuerst clearfeed.</string>
+    <string name="cloud_offline">Keine Verbindung. Versuch es später noch einmal.</string>
+    <string name="cloud_signed_out">Der Dienst erlaubt den Zugriff nicht mehr. Verbinde ihn neu.</string>
+    <string name="cloud_full">Dein Cloud-Speicher ist voll.</string>
+    <string name="cloud_other">Der Dienst antwortet nicht richtig. Versuch es später noch einmal.</string>
 </resources>

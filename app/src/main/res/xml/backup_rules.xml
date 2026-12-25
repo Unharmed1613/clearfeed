@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Up to Android 11. Only the list of sources and the settings, never articles or what was read. -->
+<!-- Up to Android 11. Only the list of sources, the settings and the switch itself, never articles or what was read. SwitchedBackupAgent decides whether anything is backed up at all. -->
 <full-backup-content>
     <include domain="file" path="backup/sources.opml" />
     <include domain="file" path="datastore/settings.preferences_pb" />
+    <include domain="sharedpref" path="google_backup.xml" />
 </full-backup-content>

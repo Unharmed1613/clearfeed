@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,9 +62,9 @@ import eu.clearfeed.app.ui.Page
 import eu.clearfeed.app.ui.SectionTitle
 import eu.clearfeed.app.ui.monthYear
 
-/** [back] is null at the first start, when there is nothing to go back to. */
+/** [back] is null at the first start, when there is nothing to go back to; only then there is [openBackup]. */
 @Composable
-fun AddSourceScreen(model: AddSourceViewModel, transfer: TransferViewModel, back: (() -> Unit)?, done: () -> Unit) {
+fun AddSourceScreen(model: AddSourceViewModel, transfer: TransferViewModel, back: (() -> Unit)?, openBackup: (() -> Unit)? = null, done: () -> Unit) {
     val sources by model.sources.collectAsStateWithLifecycle()
     val addedHere by model.addedHere.collectAsStateWithLifecycle()
     val search by model.search.collectAsStateWithLifecycle()
@@ -101,6 +102,7 @@ fun AddSourceScreen(model: AddSourceViewModel, transfer: TransferViewModel, back
             Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 24.dp)) {
                 ImportButton(transfer, model::onImported)
                 TransferNoteText(transfer)
+                if (openBackup != null) OutlinedButton(openBackup, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.restore_backup)) }
             }
         }
     }

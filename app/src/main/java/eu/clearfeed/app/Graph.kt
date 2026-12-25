@@ -4,6 +4,19 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import eu.clearfeed.app.backup.Backups
+import eu.clearfeed.app.backup.GoogleBackup
+import eu.clearfeed.app.backup.cloud.BrowserSignIn
+import eu.clearfeed.app.backup.cloud.CloudBackup
+import eu.clearfeed.app.backup.cloud.CloudConnector
+import eu.clearfeed.app.backup.cloud.CloudKeys
+import eu.clearfeed.app.backup.cloud.CloudService
+import eu.clearfeed.app.backup.cloud.DriveFiles
+import eu.clearfeed.app.backup.cloud.DropboxFiles
+import eu.clearfeed.app.backup.cloud.KoofrFiles
+import eu.clearfeed.app.backup.cloud.PhoneVault
+import eu.clearfeed.app.backup.cloud.PlaySignIn
+import eu.clearfeed.app.backup.cloud.ServiceKeys
 import eu.clearfeed.app.data.FeedDb
 import eu.clearfeed.app.data.FeedStore
 import eu.clearfeed.app.data.Settings
@@ -41,6 +54,22 @@ class Graph(context: Context) {
     /** For work that goes on when the screen that asked for it is gone. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val transfer = SourceTransfer(store, loader, scope)
+    val backups = Backups(store, settings, transfer)
+    val googleBackup by lazy { GoogleBackup(context) }
+    private val vault by lazy { PhoneVault(context) }
+    private val keys = ServiceKeys(CloudKeys.KOOFR_ID, CloudKeys.KOOFR_SECRET, CloudKeys.DROPBOX_KEY, CloudKeys.GOOGLE_DRIVE)
+    private val browser by lazy { BrowserSignIn(client, vault, keys, context.packageName) }
+    private val google by lazy { PlaySignIn(context) }
+    val cloud by lazy {
+        CloudBackup(vault, backups, { service, secret ->
+            when (service) {
+                CloudService.KOOFR -> KoofrFiles(client, browser.tokens(service, secret))
+                CloudService.DROPBOX -> DropboxFiles(client, browser.tokens(service, secret))
+                CloudService.GOOGLE_DRIVE -> DriveFiles(client, google.tokens(secret))
+            }
+        })
+    }
+    val connector by lazy { CloudConnector(client, browser, google, keys, cloud) }
     val backup = SourceBackup(store, File(context.filesDir, "backup/sources.opml"))
     val policy = RefreshPolicy(now)
     val finder = FeedFinder(Http(client, userAgent, visible = visible), now = now)

@@ -34,6 +34,12 @@ object Opml {
         return OpmlList(feeds.values.toList(), unusable)
     }
 
+    /** Null if the app cannot load this address. For lists that come in another format. */
+    fun feed(feedUrl: String, siteUrl: String?, name: String): OpmlFeed? {
+        val url = address(feedUrl.trim()) ?: return null
+        return OpmlFeed(url, siteUrl?.let { address(it.trim()) }, name.replace(blank, " ").trim().ifEmpty { Urls.host(url) }.take(MAX_NAME))
+    }
+
     fun write(feeds: List<OpmlFeed>): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n<head><title>clearfeed</title></head>\n<body>\n")
         for (feed in feeds) {

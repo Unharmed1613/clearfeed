@@ -53,6 +53,17 @@ class Settings(private val store: DataStore<Preferences>) {
     suspend fun setScheme(value: SchemeChoice) { store.edit { it[SCHEME] = value.name } }
     suspend fun setFont(value: FontChoice) { store.edit { it[FONT] = value.name } }
 
+    /** All at once, for a backup that is restored. */
+    suspend fun setAll(values: SettingsValues) {
+        store.edit {
+            it[THEME] = values.theme.name
+            it[TEXT_SIZE] = values.textSize.name
+            it[HIDE_ADS] = values.hideAds
+            it[SCHEME] = values.scheme.name
+            it[FONT] = values.font.name
+        }
+    }
+
     companion object {
         /** Also the name of the file, which the rules for the backup mention. */
         const val FILE = "settings"

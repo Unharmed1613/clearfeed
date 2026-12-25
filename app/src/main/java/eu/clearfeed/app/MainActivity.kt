@@ -1,5 +1,6 @@
 package eu.clearfeed.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -13,6 +14,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import eu.clearfeed.app.ui.AppScreens
 import eu.clearfeed.app.ui.Models
+import eu.clearfeed.app.ui.backup.BackupViewModel
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadViewModel
 import eu.clearfeed.app.ui.settings.ChosenTheme
@@ -33,6 +35,7 @@ class MainActivity : ComponentActivity() {
             initializer { ReadViewModel(graph.store) }
             initializer { SettingsViewModel(graph.settings) }
             initializer { TransferViewModel(graph.transfer) }
+            initializer { BackupViewModel(graph.backups, graph.googleBackup, graph.cloud, graph.connector) }
         }
     }
     private val list: ListViewModel by viewModels { factory }
@@ -42,15 +45,18 @@ class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels { factory }
     private val transfer: TransferViewModel by viewModels { factory }
 
+    private val backup: BackupViewModel by viewModels { factory }
+
     private var starting: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        onSignInAnswer(intent)
         setContent {
             // Otherwise the screen for the first source would flash up while the sources come back from a backup.
             val ready by graph.backup.ready.collectAsStateWithLifecycle()
-            if (ready) ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings, transfer)) }
+            if (ready) ChosenTheme(settings) { AppScreens(graph.store, graph.pages, Models(list, add, sources, read, settings, transfer, backup)) }
         }
         // The first picture already has the chosen colours; until then the start screen stays.
         window.decorView.viewTreeObserver.let { observer ->
@@ -64,11 +70,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        onSignInAnswer(intent)
+    }
+
+    /** Koofr or Dropbox lead back into the app. An answer that comes twice counts once, and one that nobody asked for not at all. */
+    private fun onSignInAnswer(intent: Intent) {
+        val answer = intent.data?.takeIf { it.scheme == packageName && it.host == "oauth" && it.isHierarchical } ?: return
+        intent.data = null
+        backup.onPageAnswer(answer.getQueryParameter("state"), answer.getQueryParameter("code"))
+    }
+
     override fun onStart() {
         super.onStart()
         graph.visible.value = true
         // Before that there may be no sources to load.
-        starting = lifecycleScope.launch { graph.backup.ready.first { it }; list.onForeground() }
+        starting = lifecycleScope.launch { graph.backup.ready.first { it }; list.onForeground(); graph.scope.launch { graph.cloud.daily() } }
     }
 
     override fun onStop() {

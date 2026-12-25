@@ -45,7 +45,7 @@ import eu.clearfeed.app.ui.theme.LocalReading
 internal val Side = Modifier.padding(horizontal = 22.dp)
 
 @Composable
-fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSources: Boolean, back: () -> Unit) {
+fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSources: Boolean, openBackup: () -> Unit, back: () -> Unit) {
     val values = model.values.collectAsStateWithLifecycle().value ?: return
     val storageFull by model.storageFull.collectAsStateWithLifecycle()
     Page(stringResource(R.string.settings), back, bottom = if (storageFull) ({ StorageFullBar(model::onStorageFullShown) }) else null) {
@@ -58,7 +58,7 @@ fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSou
         }
         item("articles") {
             Group(R.string.articles)
-            HideAds(values.hideAds, model::onHideAds)
+            SwitchRow(R.string.hide_ads, R.string.hide_ads_note, values.hideAds, model::onHideAds)
             Quiet(stringResource(R.string.keep_note))
         }
         item("sources") {
@@ -69,15 +69,20 @@ fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSou
                 TransferNoteText(transfer)
             }
         }
+        item("backup") {
+            Group(R.string.backup)
+            Quiet(stringResource(R.string.backup_row_note))
+            OutlinedButton(openBackup, Side.heightIn(min = 48.dp)) { Text(stringResource(R.string.open_backup_screen)) }
+        }
         item("version") { Quiet("clearfeed ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 32.dp)) }
     }
 }
 
 @Composable
-private fun Group(@StringRes title: Int) = Text(stringResource(title), Side.padding(top = 24.dp, bottom = 4.dp).semantics { heading() }, style = SectionTitle)
+internal fun Group(@StringRes title: Int) = Text(stringResource(title), Side.padding(top = 24.dp, bottom = 4.dp).semantics { heading() }, style = SectionTitle)
 
 @Composable
-private fun Quiet(text: String, modifier: Modifier = Modifier) =
+internal fun Quiet(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.then(Side).padding(vertical = 8.dp), MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
 
 @Composable
@@ -103,14 +108,14 @@ private fun TextSizeChoice(size: TextSize, change: (TextSize) -> Unit) = Column(
 }
 
 @Composable
-private fun HideAds(hide: Boolean, change: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().toggleable(hide, role = Role.Switch, onValueChange = change).heightIn(min = 56.dp).then(Side).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+internal fun SwitchRow(@StringRes label: Int, @StringRes note: Int, on: Boolean, change: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = change).heightIn(min = 56.dp).then(Side).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f).padding(end = 16.dp)) {
-        Text(stringResource(R.string.hide_ads), fontSize = 16.sp, lineHeight = 21.sp)
-        Text(stringResource(R.string.hide_ads_note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(stringResource(label), fontSize = 16.sp, lineHeight = 21.sp)
+        Text(stringResource(note), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
     }
-    Switch(hide, onCheckedChange = null)
+    Switch(on, onCheckedChange = null)
 }
 
 @get:StringRes

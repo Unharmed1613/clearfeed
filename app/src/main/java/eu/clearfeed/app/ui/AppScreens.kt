@@ -24,6 +24,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import eu.clearfeed.app.data.FeedStore
 import eu.clearfeed.app.net.PageSource
 import eu.clearfeed.app.ui.article.ArticleScreen
+import eu.clearfeed.app.ui.backup.BackupScreen
+import eu.clearfeed.app.ui.backup.BackupViewModel
 import eu.clearfeed.app.ui.list.ListRoute
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadScreen
@@ -40,6 +42,7 @@ private const val LIST = "list"
 private const val SOURCES = "sources"
 private const val READ = "read"
 private const val SETTINGS = "settings"
+private const val BACKUP = "backup"
 private const val ADD = "add"
 private const val ARTICLE = "article:"
 
@@ -52,6 +55,7 @@ private class OpenedArticle : ViewModel(), ViewModelStoreOwner {
 /** What the screens show and do, apart from the opened article. */
 class Models(
     val list: ListViewModel, val add: AddSourceViewModel, val sources: SourcesViewModel, val read: ReadViewModel, val settings: SettingsViewModel, val transfer: TransferViewModel,
+    val backup: BackupViewModel,
 )
 
 /** All screens and the way between them. Without any source, choosing one is the first screen. */
@@ -80,6 +84,11 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
         states.removeState(closed)
         if (closed == ADD) addClosed()
         if (closed == SETTINGS) { models.settings.onStorageFullShown(); models.transfer.onClosed() }
+        if (closed == BACKUP) {
+            models.backup.onClosed()
+            // Opened from the first screen: with the sources back, there is nothing to choose any more.
+            if (stack.size == 1 && !sources.isNullOrEmpty()) choosingFirst = false
+        }
         if (closed.startsWith(ARTICLE)) opened.viewModelStore.clear()
     }
     BackHandler(enabled = !atStart) { close(stack.last()) }
@@ -94,8 +103,9 @@ fun AppScreens(store: FeedStore, pages: PageSource, models: Models) {
                     )
                     screen == READ -> ReadScreen(models.read, openArticle = { open(READ, ARTICLE + it) }, back = { close(READ) })
                     screen == SOURCES -> SourcesScreen(models.sources, add = { open(SOURCES, ADD) }, back = { close(SOURCES) })
-                    screen == SETTINGS -> SettingsScreen(models.settings, models.transfer, hasSources = known.isNotEmpty(), back = { close(SETTINGS) })
-                    screen == ADD && atStart -> AddSourceScreen(models.add, models.transfer, back = null, done = { choosingFirst = false; states.removeState(ADD); addClosed() })
+                    screen == SETTINGS -> SettingsScreen(models.settings, models.transfer, hasSources = known.isNotEmpty(), openBackup = { open(SETTINGS, BACKUP) }, back = { close(SETTINGS) })
+                    screen == BACKUP -> BackupScreen(models.backup, hasSources = known.isNotEmpty(), back = { close(BACKUP) })
+                    screen == ADD && atStart -> AddSourceScreen(models.add, models.transfer, back = null, openBackup = { open(LIST, BACKUP) }, done = { choosingFirst = false; states.removeState(ADD); addClosed() })
                     screen == ADD -> AddSourceScreen(models.add, models.transfer, back = { close(ADD) }, done = { close(ADD) })
                     else -> CompositionLocalProvider(LocalViewModelStoreOwner provides opened) {
                         ArticleScreen(

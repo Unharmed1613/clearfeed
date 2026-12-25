@@ -133,4 +133,42 @@
         <item quantity="one">%d could not be imported</item>
         <item quantity="other">%d could not be imported</item>
     </plurals>
+
+    <string name="backup">Backup</string>
+    <string name="backup_row_note">As a file, with Google or in your own cloud</string>
+    <string name="open_backup_screen">Set up backup</string>
+    <string name="backup_about">A backup holds your sources and settings, not your articles. When you restore one, missing sources are added and nothing is removed.</string>
+    <string name="backup_file">Backup file</string>
+    <string name="save_backup">Save file</string>
+    <string name="open_backup">Restore from file</string>
+    <string name="google_backup">Google backup</string>
+    <string name="google_backup_switch">Back up with Google</string>
+    <string name="google_backup_note">Android puts the backup into your Google account and brings it back when you install clearfeed again. Backup must be switched on in the settings of the phone. If you switch this off, what is already stored there stays until you delete it at Google.</string>
+    <string name="cloud">Your cloud</string>
+    <string name="cloud_note">clearfeed saves a backup in the folder “clearfeed” of the service you choose, straight from your phone. The file is not encrypted.</string>
+    <string name="koofr_note">Koofr can only grant access to all files. clearfeed uses nothing but its own folder.</string>
+    <string name="connect">Connect %s</string>
+    <string name="connected">Connected to %s</string>
+    <string name="connect_again">Connect again</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="last_backup">Last backup: %s</string>
+    <string name="no_backup_yet">No backup from this phone yet</string>
+    <string name="last_backup_failed">The last backup did not work. %s</string>
+    <string name="back_up_now">Back up now</string>
+    <string name="restore">Restore</string>
+    <string name="restore_backup">Restore a backup</string>
+    <string name="daily_note">When you open the app, it backs up at most once a day if something has changed. The newest %d backups are kept.</string>
+    <string name="which_backup">Which backup?</string>
+    <string name="restore_note">Missing sources are added and your settings are replaced.</string>
+    <string name="one_moment">One moment</string>
+    <string name="backup_saved">Backup saved</string>
+    <string name="restored">Backup restored.</string>
+    <string name="nothing_in_cloud">There is no backup there yet.</string>
+    <string name="not_connected">The service was not connected.</string>
+    <string name="not_a_backup">This is not a backup from clearfeed.</string>
+    <string name="backup_too_new">This backup comes from a newer version. Update clearfeed first.</string>
+    <string name="cloud_offline">No connection. Try again later.</string>
+    <string name="cloud_signed_out">The service no longer allows access. Connect it again.</string>
+    <string name="cloud_full">Your cloud storage is full.</string>
+    <string name="cloud_other">The service does not answer properly. Try again later.</string>
 </resources>

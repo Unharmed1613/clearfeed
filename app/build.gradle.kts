@@ -90,6 +90,8 @@ dependencies {
     implementation(libs.jsoup)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    // Only for signing in at Google Drive.
+    implementation(libs.play.services.auth)
     debugImplementation(libs.compose.ui.test.manifest)
     // Tests get the versions of the app, but room-testing needs a newer one than the app does.
     constraints { debugImplementation(libs.kotlinx.serialization.core) }

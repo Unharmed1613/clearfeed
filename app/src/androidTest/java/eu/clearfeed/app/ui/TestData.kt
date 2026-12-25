@@ -2,6 +2,7 @@ package eu.clearfeed.app.ui
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.ActivityResultRegistry
@@ -14,6 +15,18 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import eu.clearfeed.app.backup.Backups
+import eu.clearfeed.app.backup.GoogleBackup
+import eu.clearfeed.app.backup.cloud.BrowserSignIn
+import eu.clearfeed.app.backup.cloud.CloudBackup
+import eu.clearfeed.app.backup.cloud.CloudConnector
+import eu.clearfeed.app.backup.cloud.CloudException
+import eu.clearfeed.app.backup.cloud.CloudFile
+import eu.clearfeed.app.backup.cloud.CloudFiles
+import eu.clearfeed.app.backup.cloud.CloudProblem
+import eu.clearfeed.app.backup.cloud.PlaySignIn
+import eu.clearfeed.app.backup.cloud.ServiceKeys
+import eu.clearfeed.app.backup.cloud.Vault
 import eu.clearfeed.app.core.feed.ParsedFeed
 import eu.clearfeed.app.core.feed.ParsedItem
 import eu.clearfeed.app.data.FeedDb
@@ -27,6 +40,7 @@ import eu.clearfeed.app.net.RefreshResult
 import eu.clearfeed.app.net.Refresher
 import eu.clearfeed.app.sources.FeedFinder
 import eu.clearfeed.app.sources.SourceTransfer
+import eu.clearfeed.app.ui.backup.BackupViewModel
 import eu.clearfeed.app.ui.list.ListViewModel
 import eu.clearfeed.app.ui.read.ReadViewModel
 import eu.clearfeed.app.ui.settings.SettingsViewModel
@@ -41,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 
 val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 fun text(id: Int, vararg args: Any) = context.getString(id, *args)
@@ -77,17 +92,43 @@ class FakePages(@Volatile var answer: suspend (String) -> PageResult = { PageRes
 class TestScreens(private val data: TestStore, val refresher: FakeRefresher = FakeRefresher(), val pages: FakePages = FakePages(), web: FakeWeb = FakeWeb()) {
     val preferences = MemoryPreferences()
     val settings = Settings(preferences)
+    private val transfer = SourceTransfer(data.store, refresher, CoroutineScope(Dispatchers.Main))
+    val backups = Backups(data.store, settings, transfer)
+    val google = GoogleBackup(object : ContextWrapper(context) {
+        override fun getSharedPreferences(name: String, mode: Int) = super.getSharedPreferences("test_$name", mode)
+    }).also { it.set(false) }
+    val clouds = FakeCloud()
+    val cloud = CloudBackup(clouds.vault, backups, { _, _ -> clouds })
+    /** Which services there are to choose from. */
+    var keys = ServiceKeys("", "", "", false)
     val models by lazy {
         Models(
+            backup = BackupViewModel(backups, google, cloud, CloudConnector(OkHttpClient(), BrowserSignIn(OkHttpClient(), clouds.vault, keys, "eu.clearfeed.test"), PlaySignIn(context), keys, cloud)),
             list = ListViewModel(data.store, refresher, RefreshPolicy(System::currentTimeMillis)),
             add = AddSourceViewModel(data.store, FeedFinder(web.http, now = System::currentTimeMillis), refresher),
             sources = SourcesViewModel(data.store),
             read = ReadViewModel(data.store),
             settings = SettingsViewModel(settings),
-            transfer = TransferViewModel(SourceTransfer(data.store, refresher, CoroutineScope(Dispatchers.Main))),
+            transfer = TransferViewModel(transfer),
         )
     }
     @Composable fun Content() = AppScreens(data.store, pages, models)
+}
+
+/** A cloud in memory. */
+class FakeCloud : CloudFiles {
+    val stored = linkedMapOf<String, ByteArray>()
+    @Volatile var problem: CloudProblem? = null
+    val vault = object : Vault {
+        private val values = mutableMapOf<String, String>()
+        override fun get(key: String) = values[key]
+        override fun put(vararg values: Pair<String, String?>) { for ((k, v) in values) if (v == null) this.values -= k else this.values[k] = v }
+    }
+    private fun check() { problem?.let { throw CloudException(it) } }
+    override suspend fun list(): List<CloudFile> { check(); return stored.keys.map { CloudFile(it, it) } }
+    override suspend fun upload(name: String, bytes: ByteArray) { check(); stored[name] = bytes }
+    override suspend fun download(file: CloudFile): ByteArray { check(); return stored.getValue(file.id) }
+    override suspend fun delete(file: CloudFile) { stored -= file.id }
 }
 
 /** Settings that are gone after the test. */
