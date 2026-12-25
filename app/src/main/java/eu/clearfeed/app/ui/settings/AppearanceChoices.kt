@@ -86,14 +86,16 @@ fun FontRow(chosen: FontChoice, choose: (FontChoice) -> Unit) {
 private fun FontDialog(chosen: FontChoice, choose: (FontChoice) -> Unit, cancel: () -> Unit) = AlertDialog(
     onDismissRequest = cancel,
     title = { Text(stringResource(R.string.font)) },
-    text = {
-        LazyColumn(Modifier.selectableGroup(), rememberLazyListState(chosen.ordinal)) {
-            items(FontChoice.entries) { font -> Choice(font.label, font == chosen, edge = Modifier, family = font.nameFamily) { choose(font) } }
-        }
-    },
+    text = { FontList(chosen, choose) },
     confirmButton = {},
     dismissButton = { TextButton(cancel) { Text(stringResource(R.string.cancel)) } },
 )
+
+/** Begins at the chosen one. */
+@Composable
+internal fun FontList(chosen: FontChoice, choose: (FontChoice) -> Unit) = LazyColumn(Modifier.selectableGroup(), rememberLazyListState(chosen.ordinal)) {
+    items(FontChoice.entries) { font -> Choice(font.label, font == chosen, edge = Modifier, family = font.nameFamily) { choose(font) } }
+}
 
 @get:StringRes
 private val SchemeChoice.text

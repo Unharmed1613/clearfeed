@@ -82,7 +82,7 @@ private fun stylesOf(choice: FontChoice): ReadingStyles {
         else -> 16.sp to 1.65.em
     }
     return ReadingStyles(
-        headline = TextStyle(fontFamily = large, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, letterSpacing = tight ?: (-0.025).em),
+        headline = TextStyle(fontFamily = large, fontSize = 26.sp, lineHeight = if (choice == FontChoice.LORA || choice == FontChoice.MERRIWEATHER) 33.sp else 31.sp, fontWeight = FontWeight.Bold, letterSpacing = tight ?: (-0.025).em),
         heading = TextStyle(fontFamily = large, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = tight ?: (-0.02).em),
         body = TextStyle(fontFamily = text, fontSize = size, lineHeight = line),
         rowTitle = TextStyle(fontFamily = text, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em),

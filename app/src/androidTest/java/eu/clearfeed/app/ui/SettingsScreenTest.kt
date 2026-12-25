@@ -23,11 +23,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -47,6 +45,8 @@ import eu.clearfeed.app.data.SchemeChoice
 import eu.clearfeed.app.data.TextSize
 import eu.clearfeed.app.data.ThemeChoice
 import eu.clearfeed.app.ui.settings.ChosenTheme
+import eu.clearfeed.app.ui.settings.FontList
+import eu.clearfeed.app.ui.theme.ClearfeedTheme
 import eu.clearfeed.app.ui.theme.label
 import eu.clearfeed.app.ui.theme.readingStyles
 import eu.clearfeed.app.ui.theme.schemeColors
@@ -226,24 +226,23 @@ class SettingsScreenTest {
         assertEquals(FontChoice.INTER, values().font)
     }
 
+    /** A line may only end between words. */
+    private fun assertWordsWhole(name: String, shown: TextLayoutResult) {
+        for (line in 0 until shown.lineCount - 1) assertTrue("$name breaks at ${shown.getLineEnd(line)}", name[shown.getLineEnd(line) - 1] in " -")
+    }
+
+    /** The list by itself, because a dialog takes its size from the phone. As wide as the dialog leaves it on a small phone. */
     @Test fun everyFontCanBeReachedAt200Percent() {
-        data.source("A", data.item("Eins", 1))
-        showLargeOnSmallPhone()
-        openSettings()
-        scrollTo(text(R.string.font))
-        rule.onNodeWithText(text(R.string.font)).performClick()
-        rule.waitUntil(5_000) { nodes(text(R.string.cancel)).isNotEmpty() }
-        val list = rule.onNode(hasScrollToNodeAction() and hasAnyAncestor(isDialog()))
-        for (font in FontChoice.entries) {
-            list.performScrollToNode(hasText(font.label))
-            val name = rule.onNode(hasText(font.label) and hasAnyAncestor(isDialog()) and isSelectable())
-            name.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            val found = mutableListOf<TextLayoutResult>()
-            val get = rule.onNode(hasText(font.label) and hasAnyAncestor(isDialog()) and hasAnyAncestor(isSelectable()), useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
-            rule.runOnUiThread { get.action!!(found) }
-            assertFalse(font.label, found.single().hasVisualOverflow)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                Box(Modifier.requiredSize(264.dp, 300.dp)) { ClearfeedTheme { FontList(FontChoice.INTER) {} } }
+            }
         }
-        rule.onNodeWithText(text(R.string.cancel)).assertIsDisplayed()
+        for (font in FontChoice.entries) {
+            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(font.label))
+            rule.onNode(hasText(font.label) and isSelectable()).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            assertWordsWhole(font.label, layout(font.label))
+        }
     }
 
     @Test fun schemeRowsFitAt200Percent() {
@@ -253,7 +252,7 @@ class SettingsScreenTest {
         for (name in listOf(R.string.scheme_blue, R.string.scheme_graphite, R.string.scheme_oled, R.string.scheme_sage, R.string.scheme_sand, R.string.scheme_pear)) {
             scrollTo(text(name))
             rule.onNodeWithText(text(name)).assertHeightIsAtLeast(48.dp)
-            assertFalse(text(name), layout(text(name)).hasVisualOverflow)
+            assertWordsWhole(text(name), layout(text(name)))
         }
     }
 

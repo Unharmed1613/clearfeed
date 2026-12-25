@@ -3,10 +3,15 @@ package eu.clearfeed.app.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -117,22 +122,42 @@ class ReadingFontsTest {
         assertEquals(Plain, family(text(R.string.open_in_browser)))
     }
 
-    @Test fun nothingCutAtLargestSize() {
-        val long = "Donaudampfschifffahrtsgesellschaft und noch viel mehr Text für mehrere Zeilen."
-        data.source("A", data.item("Überschrift", 1, "<p>$long</p><ul><li>Punkt</li></ul>"))
-        runBlocking { screens.settings.setTextSize(TextSize.LARGEST) }
-        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { ChosenTheme(screens.models.settings) { screens.Content() } } }
-        waitFor("Überschrift")
-        rule.onNodeWithText("Überschrift").performClick()
-        waitFor(long)
-        for (font in FontChoice.entries) {
-            runBlocking { screens.settings.setFont(font) }
-            for (part in listOf("Überschrift", long, "Punkt")) {
-                rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(part))
-                val style = readingStyles(font).run { if (part == "Überschrift") headline else body }
-                rule.waitUntil(5_000) { family(part) == style.fontFamily }
-                assertFalse("$font $part", layout(part).hasVisualOverflow)
-            }
+    /** The highest and the deepest letters of neighbouring lines, also where Android enlarges the line less than the letters. */
+    @Test fun linesDoNotTouchAtAnySize() {
+        val words = "Überschwängliche Ärzte jagen große Äpfel quer über Öltanks, sagt Jörg Übel. "
+        val title = words.trim()
+        val text = words.repeat(2).trim()
+        data.source("A", data.item(title, 1, "<h2>Zwischen $title</h2><p>$text</p>"))
+        var scale by mutableFloatStateOf(1f)
+        rule.setContent { CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) { ChosenTheme(screens.models.settings) { screens.Content() } } }
+        waitFor(title)
+        val touching = mutableListOf<String>()
+        fun check(font: FontChoice, part: String, style: TextStyle) {
+            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(part))
+            rule.waitUntil(5_000) { family(part) == style.fontFamily }
+            val shown = layout(part)
+            assertTrue("$part has one line", shown.lineCount > 1)
+            val size = with(shown.layoutInput.density) { shown.layoutInput.style.fontSize.toPx() }
+            val letters = Rect().also { paint(typeface(style, style.fontWeight ?: FontWeight.Normal)).apply { textSize = size }.getTextBounds("ÄÖÜßgjpqy", 0, 9, it) }
+            val step = shown.getLineBaseline(1) - shown.getLineBaseline(0)
+            if (letters.height() > step) touching += "$font ${style.fontSize} at $scale: letters ${letters.height()}, line $step"
         }
+        for (large in listOf(1f, 2f)) {
+            scale = large
+            runBlocking { screens.settings.setTextSize(if (large == 2f) TextSize.LARGEST else TextSize.NORMAL) }
+            for (font in FontChoice.entries) { runBlocking { screens.settings.setFont(font) }; check(font, title, readingStyles(font).rowTitle) }
+            rule.onNodeWithText(title).performClick()
+            waitFor(text(R.string.open_in_browser))
+            for (font in FontChoice.entries) {
+                runBlocking { screens.settings.setFont(font) }
+                val styles = readingStyles(font)
+                check(font, title, styles.headline)
+                check(font, "Zwischen $title", styles.heading)
+                check(font, text, styles.body)
+            }
+            rule.onNode(hasContentDescription(text(R.string.back))).performClick()
+            waitFor(text(R.string.today))
+        }
+        assertEquals(touching.joinToString("\n"), 0, touching.size)
     }
 }

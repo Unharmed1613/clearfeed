@@ -12,7 +12,7 @@ class FontFilesTest {
         assertEquals(23, File("src/main/res/font").listFiles()!!.count { it.extension == "ttf" })
         val licenses = File("src/main/assets/licenses").listFiles()!!.associate { it.name to it.readText() }
         assertEquals(FontChoice.entries.size, licenses.size)
-        for ((name, text) in licenses) assertTrue(name, text.contains(if (name.startsWith("Roboto")) "Apache License" else "SIL OPEN FONT LICENSE"))
+        for ((name, text) in licenses) assertTrue(name, text.contains(if (name.startsWith("Roboto")) "END OF TERMS AND CONDITIONS" else "SIL OPEN FONT LICENSE"))
     }
 
     @Test fun readmeNamesEveryFont() {
