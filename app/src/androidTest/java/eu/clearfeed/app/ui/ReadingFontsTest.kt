@@ -92,6 +92,15 @@ class ReadingFontsTest {
         }
     }
 
+    /** Emphasis has to be seen: at least a fifth more ink. */
+    @Test fun semiBoldStandsOut() {
+        fun ink(face: Typeface) = picture(face, "Hamburgefonstiv 0123").run { IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }.sumOf { (it ushr 24).toLong() } }
+        for (font in FontChoice.entries) for (style in readingStyles(font).run { listOf(body, rowTitle) }) for (slant in listOf(FontStyle.Normal, FontStyle.Italic)) {
+            val more = ink(typeface(style, FontWeight.SemiBold, slant)) * 100 / ink(typeface(style, FontWeight.Normal, slant)) - 100
+            assertTrue("$font $slant only $more % more", more >= 20)
+        }
+    }
+
     @Test fun uprightAndItalicDiffer() {
         for (font in FontChoice.entries) {
             val body = readingStyles(font).body

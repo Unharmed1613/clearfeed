@@ -37,11 +37,11 @@ val FontChoice.label: String
         FontChoice.JETBRAINS_MONO -> "JetBrains Mono"
     }
 
-/** One file for all weights. Without [italic] the phone slants the upright letters. [opticalSize] only for typefaces that have it. */
+/** One file for all weights. Without [italic] the phone slants the upright letters. [opticalSize] only for typefaces that have it. [semiBold] is the weight in the file that looks semi-bold. */
 @OptIn(ExperimentalTextApi::class)
-private fun variable(@FontRes upright: Int, @FontRes italic: Int?, opticalSize: Float? = null) = FontFamily(
+private fun variable(@FontRes upright: Int, @FontRes italic: Int?, opticalSize: Float? = null, semiBold: Int = 600) = FontFamily(
     listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold).flatMap { weight ->
-        val settings = listOfNotNull(FontVariation.weight(weight.weight), opticalSize?.let { FontVariation.Setting("opsz", it) })
+        val settings = listOfNotNull(FontVariation.weight(if (weight == FontWeight.SemiBold) semiBold else weight.weight), opticalSize?.let { FontVariation.Setting("opsz", it) })
         listOfNotNull(upright to FontStyle.Normal, italic?.let { it to FontStyle.Italic }).map { (file, style) ->
             Font(file, weight, style, variationSettings = FontVariation.Settings(*settings.toTypedArray()))
         }
@@ -57,7 +57,7 @@ private fun roboto() = FontFamily(
 private fun stylesOf(choice: FontChoice): ReadingStyles {
     fun same(family: FontFamily) = family to family
     /** Drawn for the size of a text and for that of a headline. */
-    fun optical(@FontRes upright: Int, @FontRes italic: Int, text: Float = 16f) = variable(upright, italic, text) to variable(upright, italic, 32f)
+    fun optical(@FontRes upright: Int, @FontRes italic: Int, text: Float = 16f, semiBold: Int = 600) = variable(upright, italic, text, semiBold) to variable(upright, italic, 32f, semiBold)
     val (text, large) = when (choice) {
         FontChoice.INTER -> optical(R.font.inter, R.font.inter_italic, text = 14f)
         FontChoice.ROBOTO -> same(roboto())
@@ -65,7 +65,8 @@ private fun stylesOf(choice: FontChoice): ReadingStyles {
         FontChoice.LEXEND_DECA -> same(variable(R.font.lexend_deca, italic = null))
         FontChoice.ATKINSON -> same(variable(R.font.atkinson, R.font.atkinson_italic))
         FontChoice.LORA -> same(variable(R.font.lora, R.font.lora_italic))
-        FontChoice.MERRIWEATHER -> optical(R.font.merriweather, R.font.merriweather_italic, text = 18f)
+        // Its 600 is hardly darker than its 400.
+        FontChoice.MERRIWEATHER -> optical(R.font.merriweather, R.font.merriweather_italic, text = 18f, semiBold = 700)
         FontChoice.SOURCE_SERIF -> optical(R.font.source_serif4, R.font.source_serif4_italic)
         FontChoice.LITERATA -> optical(R.font.literata, R.font.literata_italic)
         FontChoice.JETBRAINS_MONO -> same(variable(R.font.jetbrains_mono, R.font.jetbrains_mono_italic))
