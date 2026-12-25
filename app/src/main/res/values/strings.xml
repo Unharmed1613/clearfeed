@@ -113,6 +113,10 @@
     <string name="hide_ads_note">Articles whose headline starts with “Anzeige:”</string>
     <string name="keep_note">Unread articles disappear 30 days after loading, read ones 30 days after reading.</string>
 
+    <string name="about">About</string>
+    <string name="contact">Contact and imprint</string>
+    <string name="privacy_policy">Privacy policy</string>
+
     <string name="source_list">Source list</string>
     <string name="import_sources">Import source list</string>
     <string name="export_sources">Export source list</string>

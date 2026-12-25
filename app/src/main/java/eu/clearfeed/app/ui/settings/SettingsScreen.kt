@@ -1,6 +1,9 @@
 package eu.clearfeed.app.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,8 +22,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -28,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.clearfeed.app.BuildConfig
 import eu.clearfeed.app.R
@@ -41,6 +49,10 @@ import eu.clearfeed.app.ui.sources.ImportButton
 import eu.clearfeed.app.ui.sources.TransferNoteText
 import eu.clearfeed.app.ui.sources.TransferViewModel
 import eu.clearfeed.app.ui.theme.LocalReading
+
+/** Google Play asks news apps for a contact address in the app. The same address is in the declaration in the Play Console. */
+private const val CONTACT = "https://clearapps.eu/imprint.html"
+private const val PRIVACY = "https://clearapps.eu/clearfeed/privacy.html"
 
 internal val Side = Modifier.padding(horizontal = 22.dp)
 
@@ -69,9 +81,31 @@ fun SettingsScreen(model: SettingsViewModel, transfer: TransferViewModel, hasSou
                 TransferNoteText(transfer)
             }
         }
-        item("version") { Quiet("clearfeed ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 32.dp)) }
+        item("about") { About() }
     }
 }
+
+@Composable
+private fun About() {
+    val context = LocalContext.current
+    var noBrowser by rememberSaveable { mutableStateOf(false) }
+    fun open(url: String) {
+        noBrowser = try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
+            false
+        } catch (_: ActivityNotFoundException) { true }
+    }
+    Group(R.string.about)
+    Link(R.string.contact) { open(CONTACT) }
+    Link(R.string.privacy_policy) { open(PRIVACY) }
+    if (noBrowser) Quiet(stringResource(R.string.no_browser))
+    Quiet("clearfeed ${BuildConfig.VERSION_NAME}")
+}
+
+@Composable
+private fun Link(@StringRes label: Int, open: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).heightIn(min = 48.dp).then(Side), verticalAlignment = Alignment.CenterVertically,
+) { Text(stringResource(label), Modifier.padding(vertical = 8.dp), fontSize = 16.sp, lineHeight = 21.sp) }
 
 @Composable
 private fun Group(@StringRes title: Int) = Text(stringResource(title), Side.padding(top = 24.dp, bottom = 4.dp).semantics { heading() }, style = SectionTitle)

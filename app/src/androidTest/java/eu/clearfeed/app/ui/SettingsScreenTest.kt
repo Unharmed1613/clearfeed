@@ -1,5 +1,8 @@
 package eu.clearfeed.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.view.KeyEvent
 import android.view.Window
@@ -12,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -332,6 +336,31 @@ class SettingsScreenTest {
         rule.waitUntil(5_000) { !values().hideAds }
         rule.waitForIdle()
         rule.onNode(isToggleable() and hasText(text(R.string.hide_ads))).assertIsOff()
+    }
+
+    /** Google Play requires both links in the app. */
+    @Test fun contactAndPrivacyOpenInTheBrowser() {
+        data.source("A", data.item("Eins", 1))
+        val opened = mutableListOf<String?>()
+        var browser = true
+        rule.setContent {
+            val activity = LocalContext.current
+            val context = object : ContextWrapper(activity) {
+                override fun startActivity(intent: Intent) { if (browser) opened += intent.dataString else throw ActivityNotFoundException() }
+            }
+            CompositionLocalProvider(LocalContext provides context) { ChosenTheme(screens.models.settings) { screens.Content() } }
+        }
+        openSettings()
+        for (link in listOf(R.string.contact, R.string.privacy_policy)) {
+            scrollTo(text(link))
+            rule.onNodeWithText(text(link)).assertHeightIsAtLeast(48.dp).performClick()
+        }
+        assertEquals(listOf("https://clearapps.eu/imprint.html", "https://clearapps.eu/clearfeed/privacy.html"), opened)
+        assertTrue(nodes(text(R.string.no_browser)).isEmpty())
+        browser = false
+        rule.onNodeWithText(text(R.string.privacy_policy)).performClick()
+        scrollTo(text(R.string.no_browser))
+        rule.onNodeWithText(text(R.string.no_browser)).assertIsDisplayed()
     }
 
     @Test fun fullStorageIsExplainedInTheArticle() {

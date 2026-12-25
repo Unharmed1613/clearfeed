@@ -109,6 +109,10 @@
     <string name="hide_ads_note">Beiträge, deren Überschrift mit „Anzeige:“ beginnt</string>
     <string name="keep_note">Ungelesene Beiträge verschwinden 30 Tage nach dem Laden, gelesene 30 Tage nach dem Lesen.</string>
 
+    <string name="about">Über clearfeed</string>
+    <string name="contact">Kontakt und Impressum</string>
+    <string name="privacy_policy">Datenschutzerklärung (Englisch)</string>
+
     <string name="source_list">Quellenliste</string>
     <string name="import_sources">Quellenliste importieren</string>
     <string name="export_sources">Quellenliste exportieren</string>
